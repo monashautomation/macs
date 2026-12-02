@@ -19,10 +19,8 @@ Systems & Infra member.
    cannot fetch it. Either make `ma-app-ui` public (it holds no secrets, and
    this needs no further plumbing), or give the build a token that can read it:
    the Dockerfile accepts `--secret id=github_token`, but the platform's
-   reusable `build-image.yml` does not pass build secrets yet. Also merge
-   `ma-app-ui`'s `claude/relaxed-brown-hhkhpt` branch without squashing (or
-   re-pin `package.json`), so the pinned commit stays reachable.
-2. **Merge this branch to `main`** in `macs`. CI then builds, scans and signs
+   reusable `build-image.yml` does not pass build secrets yet.
+2. **The portal is on `main`** in `macs`. Once step 1 is solved, CI builds, scans and signs
    `ghcr.io/monashautomation/macs` and opens the image-bump PR against
    `apps/macs/values.yaml` (that folder must already be on the platform's
    `main`, see step 7).

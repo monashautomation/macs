@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@monashautomation/ui':
-        specifier: github:monashautomation/ma-app-ui#8f7f3bc6cbe334987537ca4d947ec7df2438790c
-        version: git+https://git@github.com:monashautomation/ma-app-ui.git#8f7f3bc6cbe334987537ca4d947ec7df2438790c(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react-is@19.3.1)(react@19.3.1)(redux@5.0.1)(tailwindcss@4.3.5)
+        specifier: github:monashautomation/ma-app-ui#af90075e7c9da8aee93733ae9d6921b9d96f6a46
+        version: git+https://git@github.com:monashautomation/ma-app-ui.git#af90075e7c9da8aee93733ae9d6921b9d96f6a46(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react-is@19.3.1)(react@19.3.1)(redux@5.0.1)(tailwindcss@4.3.5)
       '@novnc/novnc':
         specifier: 1.7.0
         version: 1.7.0
@@ -436,8 +436,8 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@monashautomation/ui@git+https://git@github.com:monashautomation/ma-app-ui.git#8f7f3bc6cbe334987537ca4d947ec7df2438790c':
-    resolution: {commit: 8f7f3bc6cbe334987537ca4d947ec7df2438790c, repo: git@github.com:monashautomation/ma-app-ui.git, type: git}
+  '@monashautomation/ui@git+https://git@github.com:monashautomation/ma-app-ui.git#af90075e7c9da8aee93733ae9d6921b9d96f6a46':
+    resolution: {commit: af90075e7c9da8aee93733ae9d6921b9d96f6a46, repo: git@github.com:monashautomation/ma-app-ui.git, type: git}
     version: 0.4.0
     engines: {node: '>=22'}
     hasBin: true
@@ -2374,7 +2374,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@monashautomation/ui@git+https://git@github.com:monashautomation/ma-app-ui.git#8f7f3bc6cbe334987537ca4d947ec7df2438790c(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react-is@19.3.1)(react@19.3.1)(redux@5.0.1)(tailwindcss@4.3.5)':
+  '@monashautomation/ui@git+https://git@github.com:monashautomation/ma-app-ui.git#af90075e7c9da8aee93733ae9d6921b9d96f6a46(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react-is@19.3.1)(react@19.3.1)(redux@5.0.1)(tailwindcss@4.3.5)':
     dependencies:
       '@fontsource/blinker': 5.3.0
       '@radix-ui/react-alert-dialog': 1.2.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

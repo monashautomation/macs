@@ -51,7 +51,7 @@ jobs:
       contents: read
       packages: write
       id-token: write
-    uses: monashautomation/central-platform-argocd/.github/workflows/build-image.yml@7e197e34c7725ae802d50609941dd0f4d5c1e57b
+    uses: monashautomation/central-platform-argocd/.github/workflows/build-image.yml@78653b88b1ba9bf7de9140b21f3d3c55ed8640d4
     with:
       app: macs
       context: portal
