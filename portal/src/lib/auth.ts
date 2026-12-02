@@ -37,6 +37,12 @@ function createAuth() {
     },
     advanced: {
       useSecureCookies: e.NODE_ENV === "production",
+      // Sign-in rate limits are per client address. In production every request
+      // arrives through Cloudflare, which sets this header itself (a client
+      // cannot forge it, and the NetworkPolicy only admits Traefik). Without it
+      // everyone would share the proxy's address and one busy lab could lock
+      // the rest out of signing in.
+      ...(e.NODE_ENV === "production" ? { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } } : {}),
     },
     plugins: [
       genericOAuth({

@@ -42,11 +42,8 @@ jobs:
       - run: pnpm build
 
   # Build, scan, sign and push the image, then open the deploy PR in
-  # central-platform-argocd. Only after checks pass.
-  #
-  # TODO(Systems & Infra): the app lives in portal/, not the repo root. Confirm
-  # the reusable workflow can take a build context / Dockerfile path before
-  # enabling this job on main.
+  # central-platform-argocd (apps/macs/values.yaml). Only after checks pass.
+  # The app lives in portal/, so the build context and Dockerfile point there.
   image:
     needs: check
     if: github.event_name == 'push'
@@ -57,4 +54,6 @@ jobs:
     uses: monashautomation/central-platform-argocd/.github/workflows/build-image.yml@7e197e34c7725ae802d50609941dd0f4d5c1e57b
     with:
       app: macs
+      context: portal
+      dockerfile: portal/Dockerfile
     secrets: inherit

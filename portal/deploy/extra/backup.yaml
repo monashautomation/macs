@@ -1,0 +1,63 @@
+# Nightly pg_dump of the portal's database to its own volume, keeping 14 days.
+# Restore: kubectl -n macs exec into a postgres pod with the volume mounted and
+#   gunzip -c /backup/macs-YYYY-MM-DD.sql.gz | psql "$DATABASE_URL"
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: macs-postgres-backup
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 5Gi } }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: macs-postgres-backup
+spec:
+  schedule: "17 16 * * *" # 03:17 Melbourne (AEDT), in UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        metadata:
+          labels: { app.kubernetes.io/name: macs-postgres-backup }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 70
+            runAsGroup: 70
+            fsGroup: 70
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: dump
+              image: postgres:16.6-alpine # same as the server; Renovate pins the digest
+              command:
+                - /bin/sh
+                - -ec
+                - |
+                  out="/backup/macs-$(date -u +%F).sql.gz"
+                  pg_dump -h macs-postgres -U macs -d macs --no-owner | gzip > "$out.tmp"
+                  mv "$out.tmp" "$out"
+                  find /backup -name 'macs-*.sql.gz' -mtime +14 -delete
+                  ls -lh "$out"
+              env:
+                - name: PGPASSWORD
+                  valueFrom: { secretKeyRef: { name: macs-secrets, key: POSTGRES_PASSWORD } }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+              resources:
+                requests: { cpu: 20m, memory: 64Mi }
+                limits: { memory: 256Mi }
+              volumeMounts:
+                - { name: backup, mountPath: /backup }
+                - { name: tmp, mountPath: /tmp }
+          volumes:
+            - { name: backup, persistentVolumeClaim: { claimName: macs-postgres-backup } }
+            - { name: tmp, emptyDir: {} }

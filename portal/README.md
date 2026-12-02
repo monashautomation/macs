@@ -95,7 +95,7 @@ src/server/handlers/     what each API route does (authorisation, validation, ow
 src/server/core.ts       in-process state: jobs, locks, caches, console sessions
 src/server/boot.ts       started once per process: scheduler + console relay
 prisma/                  schema and migrations
-deploy/                  ArgoCD values, ExternalSecret, NetworkPolicy
+deploy/extra/            ExternalSecret, Postgres + nightly dump, NetworkPolicies (docs/deploy.md)
 ```
 
 ## Shared UI
@@ -287,23 +287,25 @@ day, so de-duplicate on `id`. This is the hook for the Discord bot: it maps
 
 ## Deploying
 
-As for any template app (see `deploy/`), with three differences:
+Runs at `https://macs.monashautomation.com`. The step-by-step, including what
+Systems & Infra must create first (Authentik application, Proxmox tokens,
+OpenBao keys, the route), is in [`docs/deploy.md`](docs/deploy.md).
+
+The Application, Helm values and cluster file live in central-platform-argocd
+under `apps/macs/`; this repo's `portal/deploy/extra/` holds the ExternalSecret,
+Postgres (with a nightly dump) and the NetworkPolicies. Three things differ
+from a template app:
 
 1. **One replica** (`strategy: Recreate`). The scheduler, running jobs and
    console sessions are in memory. After a restart, interrupted jobs are marked
    failed and bookings resume on the next scheduler pass.
-2. **Two ports:** 3000 (app) and 3001 (console relay); the ingress routes
-   `/console-ws` to 3001 and `CONSOLE_WS_URL` tells browsers where that is.
+2. **Two ports:** 3000 (app) and 3001 (console and terminal relay); the ingress
+   routes `/console-ws` to 3001 and `CONSOLE_WS_URL` tells browsers where that is.
 3. **Cluster file** mounted from a ConfigMap at `/config/config.yaml`, and the
    NetworkPolicy allows egress to the Proxmox API (8006).
 
-OpenBao `apps/macs` needs the template's keys plus one Proxmox token secret per
-cluster, named as in the cluster file, and `NOTIFY_WEBHOOK_URL` /
-`NOTIFY_WEBHOOK_TOKEN` once the Discord bot has an endpoint for them (the
-NetworkPolicy must then allow egress to it).
-
-The app lives in `portal/` of this repo, so CI is `.github/workflows/portal-ci.yml`
-at the repo root and the ArgoCD source path is `portal/deploy/extra`.
+CI is `.github/workflows/portal-ci.yml` at the repo root; it builds the image
+from `portal/` with the platform's reusable workflow.
 
 ## Known gaps
 
@@ -311,9 +313,11 @@ at the repo root and the ArgoCD source path is `portal/deploy/extra`.
   real VMs.
 - Not yet run against real Proxmox, Authentik or PBS: only the mock cluster,
   the mock OpenID provider and scripted Proxmox HTTP responses.
-- `deploy/` values and the image-build CI job are adapted from the template but
-  unverified against the platform (two ports, ConfigMap mount, app in a
-  subdirectory).
+- The image has never been built: there is no Docker daemon where this was
+  written. The build also cannot fetch the private `ma-app-ui` repository yet
+  (`docs/deploy.md`, step 1).
+- `deploy/extra` (Postgres, backup job, NetworkPolicies) parses but has not
+  been applied to a cluster.
 - The snapshot, `termproxy` terminal and `set-user-password` calls, the lab
   setups and the notification webhook have only run against the mock.
   `termproxy` with an API token in particular needs checking on a real node.

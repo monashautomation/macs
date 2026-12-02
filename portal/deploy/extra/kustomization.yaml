@@ -1,3 +1,5 @@
 resources:
   - external-secret.yaml
+  - postgres.yaml
+  - backup.yaml
   - networkpolicy.yaml
