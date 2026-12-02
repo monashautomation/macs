@@ -69,11 +69,15 @@ Systems & Infra member.
    `macs` that is on `main`. Argo creates namespace `macs` and syncs. The app
    pod waits in its `migrate` init container until the secret and the database
    exist; that is expected on first sync.
-8. **Route (S&I).** `macs.monashautomation.com` → Traefik, like the other
-   apps (Cloudflare tunnel public hostname + DNS). Websockets must be allowed:
-   the console and terminal use `wss://macs.monashautomation.com/console-ws`.
-   Decide whether this host should be public or NetBird-only; the app itself
-   requires an Authentik sign-in for everything except `/api/healthz`.
+8. **Route (S&I).** `macs.monashautomation.com` → Traefik through the
+   Cloudflare tunnel, publicly reachable like the other apps: people need only
+   their Authentik sign-in to use the portal, not NetBird. Websockets must be
+   allowed: the console and terminal use
+   `wss://macs.monashautomation.com/console-ws`. Everything except
+   `/api/healthz` and `/api/readyz` requires a signed-in session, and the
+   websocket needs a one-time token issued to that session. (Connecting to a
+   VM itself over SSH or remote desktop still goes over NetBird; the in-browser
+   console and terminal do not.)
 9. **Egress.** The portal pod must reach each Proxmox API on 8006 from the
    Kubernetes pod network. Narrow the NetworkPolicy's 8006 rule to the Proxmox
    management network once the addresses are known.
