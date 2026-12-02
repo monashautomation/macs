@@ -21,13 +21,24 @@ RUN pnpm prisma generate && pnpm build && mkdir -p public
 # Prisma CLI, same version as the app, in its own folder for the migration init container.
 FROM base AS migrator
 COPY --from=deps /app/node_modules/prisma/package.json /tmp/prisma-package.json
-RUN npm install --prefix /migrator --omit=dev --no-audit --no-fund \
-      "prisma@$(node -p "require('/tmp/prisma-package.json').version")"
+# The overrides lift two of the CLI's own dependencies to releases without known
+# high-severity advisories (the image scan fails on fixable ones). Drop an
+# override once Prisma depends on a fixed version itself.
+RUN mkdir /migrator && cd /migrator && \
+    printf '{"private":true,"dependencies":{"prisma":"%s"},"overrides":{"deepmerge-ts":"8.0.0","effect":"3.22.1"}}\n' \
+      "$(node -p "require('/tmp/prisma-package.json').version")" > package.json && \
+    npm install --omit=dev --no-audit --no-fund
 
 FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
-RUN addgroup -S -g 1001 app && adduser -S -u 1001 -G app app
+# Take the base image's pending security updates, and remove npm, corepack and
+# yarn: nothing runs them at runtime, and their bundled dependencies are the
+# bulk of what the image scan reports.
+RUN apk upgrade --no-cache && \
+    rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+           /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg && \
+    addgroup -S -g 1001 app && adduser -S -u 1001 -G app app
 COPY --from=build --chown=app:app /app/.next/standalone ./
 COPY --from=build --chown=app:app /app/.next/static ./.next/static
 COPY --from=build --chown=app:app /app/public ./public
