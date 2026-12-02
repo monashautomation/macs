@@ -15,7 +15,7 @@ Systems & Infra member.
 ## Before the first deploy
 
 1. **MA-App-UI must be public.** `@monashautomation/ui` is installed as a
-   tarball of a pinned `ma-app-ui` commit, fetched anonymously, so both CI and
+   tarball of a pinned `MA-App-UI` commit (the URL is case-sensitive), fetched anonymously, so both CI and
    the image build fail with a 404 while that repository is private.
 2. **CI builds the image.** On every push to `main` that touches `portal/`,
    `.github/workflows/portal-ci.yml` builds, scans and signs
