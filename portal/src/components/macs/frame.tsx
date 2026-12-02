@@ -95,11 +95,12 @@ export function Frame({
       libraryUrl={libraryUrl}
       nav={nav}
       user={
-        <>
+        // One tight group on phones, so the app name next to the logo is not cut off.
+        <span className="-ml-2 flex items-center gap-0 sm:ml-0 sm:gap-4">
           <NotificationBell />
           <span className="hidden text-sm text-muted-foreground lg:inline">{userName}</span>
           <SignOutButton />
-        </>
+        </span>
       }
     >
       {inInfra ? (

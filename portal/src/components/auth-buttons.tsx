@@ -17,6 +17,7 @@ export function SignOutButton() {
     <Button
       variant="ghost"
       size="sm"
+      className="px-2 sm:px-3"
       aria-label="Sign out"
       onClick={() => authClient.signOut({ fetchOptions: { onSuccess: () => window.location.assign("/") } })}
     >

@@ -28,7 +28,7 @@ export function NotificationBell() {
         <Button
           variant="ghost"
           size="sm"
-          className="relative"
+          className="relative px-2 sm:px-3"
           aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
         >
           <Bell aria-hidden />
