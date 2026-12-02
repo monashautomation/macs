@@ -21,7 +21,7 @@
     "postinstall": "prisma generate"
   },
   "dependencies": {
-    "@monashautomation/ui": "github:monashautomation/ma-app-ui#af90075e7c9da8aee93733ae9d6921b9d96f6a46",
+    "@monashautomation/ui": "https://codeload.github.com/monashautomation/ma-app-ui/tar.gz/af90075e7c9da8aee93733ae9d6921b9d96f6a46",
     "@novnc/novnc": "1.7.0",
     "@prisma/client": "^6.19.3",
     "@tanstack/react-query": "^5.108.3",

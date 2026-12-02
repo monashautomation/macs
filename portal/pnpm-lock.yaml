@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@monashautomation/ui':
-        specifier: github:monashautomation/ma-app-ui#af90075e7c9da8aee93733ae9d6921b9d96f6a46
-        version: git+https://git@github.com:monashautomation/ma-app-ui.git#af90075e7c9da8aee93733ae9d6921b9d96f6a46(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react-is@19.3.1)(react@19.3.1)(redux@5.0.1)(tailwindcss@4.3.5)
+        specifier: https://codeload.github.com/monashautomation/ma-app-ui/tar.gz/af90075e7c9da8aee93733ae9d6921b9d96f6a46
+        version: https://codeload.github.com/monashautomation/ma-app-ui/tar.gz/af90075e7c9da8aee93733ae9d6921b9d96f6a46(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react-is@19.3.1)(react@19.3.1)(redux@5.0.1)(tailwindcss@4.3.5)
       '@novnc/novnc':
         specifier: 1.7.0
         version: 1.7.0
@@ -436,8 +436,8 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@monashautomation/ui@git+https://git@github.com:monashautomation/ma-app-ui.git#af90075e7c9da8aee93733ae9d6921b9d96f6a46':
-    resolution: {commit: af90075e7c9da8aee93733ae9d6921b9d96f6a46, repo: git@github.com:monashautomation/ma-app-ui.git, type: git}
+  '@monashautomation/ui@https://codeload.github.com/monashautomation/ma-app-ui/tar.gz/af90075e7c9da8aee93733ae9d6921b9d96f6a46':
+    resolution: {tarball: https://codeload.github.com/monashautomation/ma-app-ui/tar.gz/af90075e7c9da8aee93733ae9d6921b9d96f6a46}
     version: 0.4.0
     engines: {node: '>=22'}
     hasBin: true
@@ -1924,8 +1924,8 @@ packages:
       babel-plugin-macros:
         optional: true
 
-  tailwind-merge@3.7.1:
-    resolution: {integrity: sha512-v7y4BV4FUlO8exj/4M5UXKeoowDiuugVUg3tkMNIyOUCOHy5xp8+5aWQeXCtZ2491sUV1YPsVeM9EveZ6/xuZQ==}
+  tailwind-merge@3.7.3:
+    resolution: {integrity: sha512-mso1nJGehpi+6B8vjy21KqSBRiH07O2gTohSaf7TjbNTYRtT8CHqKJ+6IykDEhfE8e1UpKX7Cx5WjL3QI7jbrQ==}
 
   tailwindcss@4.3.5:
     resolution: {integrity: sha512-FcQk9BuffmEHJP2G0XmB2SplU1aLTI7j07Kunk+U74Ny+XiWOtzXz9aujFZ/avntw1e2cOv/3PkgzflQ7gX2vQ==}
@@ -2374,7 +2374,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@monashautomation/ui@git+https://git@github.com:monashautomation/ma-app-ui.git#af90075e7c9da8aee93733ae9d6921b9d96f6a46(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react-is@19.3.1)(react@19.3.1)(redux@5.0.1)(tailwindcss@4.3.5)':
+  '@monashautomation/ui@https://codeload.github.com/monashautomation/ma-app-ui/tar.gz/af90075e7c9da8aee93733ae9d6921b9d96f6a46(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react-is@19.3.1)(react@19.3.1)(redux@5.0.1)(tailwindcss@4.3.5)':
     dependencies:
       '@fontsource/blinker': 5.3.0
       '@radix-ui/react-alert-dialog': 1.2.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2400,7 +2400,7 @@ snapshots:
       react-hook-form: 7.92.0(@types/react@19.3.0)(react@19.3.1)
       recharts: 3.11.1(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react-is@19.3.1)(react@19.3.1)(redux@5.0.1)
       sonner: 2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      tailwind-merge: 3.7.1
+      tailwind-merge: 3.7.3
       tailwindcss: 4.3.5
       tw-animate-css: 1.4.0
     transitivePeerDependencies:
@@ -3737,7 +3737,7 @@ snapshots:
       client-only: 0.0.1
       react: 19.3.1
 
-  tailwind-merge@3.7.1: {}
+  tailwind-merge@3.7.3: {}
 
   tailwindcss@4.3.5: {}
 

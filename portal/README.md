@@ -304,8 +304,10 @@ from a template app:
 3. **Cluster file** mounted from a ConfigMap at `/config/config.yaml`, and the
    NetworkPolicy allows egress to the Proxmox API (8006).
 
-CI is `.github/workflows/portal-ci.yml` at the repo root; it builds the image
-from `portal/` with the platform's reusable workflow.
+CI is `.github/workflows/portal-ci.yml` at the repo root. It builds, scans and
+signs the image from `portal/` with the same steps as the platform's reusable
+workflow, written out in full because a public repository cannot call a
+workflow from the private platform repository.
 
 ## Known gaps
 
@@ -313,9 +315,9 @@ from `portal/` with the platform's reusable workflow.
   real VMs.
 - Not yet run against real Proxmox, Authentik or PBS: only the mock cluster,
   the mock OpenID provider and scripted Proxmox HTTP responses.
-- The image has never been built: there is no Docker daemon where this was
-  written. The build also cannot fetch the private `ma-app-ui` repository yet
-  (`docs/deploy.md`, step 1).
+- The image builds and runs locally as the cluster will run it (non-root,
+  read-only root filesystem, migrations then app), but it has not been through
+  the CI vulnerability scan or run on the cluster.
 - `deploy/extra` (Postgres, backup job, NetworkPolicies) parses but has not
   been applied to a cluster.
 - The snapshot, `termproxy` terminal and `set-user-password` calls, the lab

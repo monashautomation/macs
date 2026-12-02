@@ -5,20 +5,11 @@ RUN corepack enable
 WORKDIR /app
 
 FROM base AS deps
-# @monashautomation/ui is installed from its Git repository, so pnpm needs git.
-# While that repository is private, pass a token that can read it:
-#   docker build --secret id=github_token,env=GITHUB_TOKEN .
-# Without the secret the fetch is anonymous (fine once the repository is public).
-RUN apk add --no-cache git
+# @monashautomation/ui is a tarball of a pinned MA-App-UI commit (public repo),
+# so the install needs neither git nor credentials.
 COPY package.json pnpm-lock.yaml ./
 COPY prisma ./prisma
-RUN --mount=type=secret,id=github_token,required=false \
-    if [ -s /run/secrets/github_token ]; then \
-      git config --global url."https://x-access-token:$(cat /run/secrets/github_token)@github.com/".insteadOf "https://github.com/" && \
-      git config --global --add url."https://x-access-token:$(cat /run/secrets/github_token)@github.com/".insteadOf "https://git@github.com/"; \
-    fi && \
-    pnpm install --frozen-lockfile && \
-    rm -f /root/.gitconfig
+RUN pnpm install --frozen-lockfile
 
 FROM base AS build
 COPY --from=deps /app/node_modules ./node_modules

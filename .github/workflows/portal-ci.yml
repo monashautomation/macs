@@ -41,19 +41,88 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
-  # Build, scan, sign and push the image, then open the deploy PR in
-  # central-platform-argocd (apps/macs/values.yaml). Only after checks pass.
-  # The app lives in portal/, so the build context and Dockerfile point there.
+  # Build, scan and sign the image. On pull requests it is built and scanned but
+  # not pushed.
+  #
+  # These are the same steps as central-platform-argocd's reusable
+  # build-image.yml, written out here because this repository is public and
+  # that one is private: GitHub does not let a public repository call a
+  # reusable workflow from a private one. Keep the two in step.
   image:
     needs: check
-    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
-      id-token: write
-    uses: monashautomation/central-platform-argocd/.github/workflows/build-image.yml@78653b88b1ba9bf7de9140b21f3d3c55ed8640d4
-    with:
-      app: macs
-      context: portal
-      dockerfile: portal/Dockerfile
-    secrets: inherit
+      id-token: write # cosign keyless signing
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - id: meta
+        run: |
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: portal
+          file: portal/Dockerfile
+          push: ${{ github.event_name != 'pull_request' }}
+          load: ${{ github.event_name == 'pull_request' }}
+          tags: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
+          provenance: ${{ github.event_name != 'pull_request' && 'mode=max' || 'false' }}
+          sbom: ${{ github.event_name != 'pull_request' }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Scan (fail on fixable critical/high)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - if: github.event_name != 'pull_request'
+        uses: sigstore/cosign-installer@v3
+      - if: github.event_name != 'pull_request'
+        run: cosign sign --yes "${{ steps.meta.outputs.image }}@${{ steps.push.outputs.digest }}"
+
+  # Open the image-bump pull request in central-platform-argocd. Merging that
+  # PR is the deploy. Skipped until this repository has the platform deploy
+  # app's credentials (PLATFORM_DEPLOY_APP_ID variable, PLATFORM_DEPLOY_APP_KEY
+  # secret) and apps/macs exists on the platform's main branch.
+  deploy:
+    needs: image
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.PLATFORM_DEPLOY_APP_ID != ''
+    runs-on: ubuntu-latest
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.PLATFORM_DEPLOY_APP_ID }}
+          private-key: ${{ secrets.PLATFORM_DEPLOY_APP_KEY }}
+          owner: monashautomation
+          repositories: central-platform-argocd
+      - uses: actions/checkout@v4
+        with: { repository: monashautomation/central-platform-argocd, token: "${{ steps.token.outputs.token }}" }
+      - name: Bump image and open PR
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          TAG: ${{ needs.image.outputs.tag }}
+          DIGEST: ${{ needs.image.outputs.digest }}
+        run: |
+          f="apps/macs/values.yaml"
+          if [ ! -f "$f" ]; then
+            echo "::notice::$f is not on central-platform-argocd main yet; nothing to bump. Image: $TAG@$DIGEST"
+            exit 0
+          fi
+          yq -i "(.. | select(has(\"image\")) | .image | select(has(\"repository\")) | .tag) = \"${TAG}@${DIGEST}\"" "$f"
+          git switch -c "deploy/macs-${TAG}"
+          git -c user.name=ma-deploy-bot -c user.email=deploy-bot@users.noreply.github.com commit -am "deploy(macs): ${TAG}"
+          git push -u origin HEAD
+          gh pr create --fill --label deploy --label "app:macs"

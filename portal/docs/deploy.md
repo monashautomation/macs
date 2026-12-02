@@ -14,16 +14,17 @@ Systems & Infra member.
 
 ## Before the first deploy
 
-1. **Image build access to the UI package.** `@monashautomation/ui` is installed
-   from the `ma-app-ui` Git repository, which is private, so the image build
-   cannot fetch it. Either make `ma-app-ui` public (it holds no secrets, and
-   this needs no further plumbing), or give the build a token that can read it:
-   the Dockerfile accepts `--secret id=github_token`, but the platform's
-   reusable `build-image.yml` does not pass build secrets yet.
-2. **The portal is on `main`** in `macs`. Once step 1 is solved, CI builds, scans and signs
-   `ghcr.io/monashautomation/macs` and opens the image-bump PR against
-   `apps/macs/values.yaml` (that folder must already be on the platform's
-   `main`, see step 7).
+1. **MA-App-UI must be public.** `@monashautomation/ui` is installed as a
+   tarball of a pinned `ma-app-ui` commit, fetched anonymously, so both CI and
+   the image build fail with a 404 while that repository is private.
+2. **CI builds the image.** On every push to `main` that touches `portal/`,
+   `.github/workflows/portal-ci.yml` builds, scans and signs
+   `ghcr.io/monashautomation/macs`. It opens the image-bump PR against
+   `apps/macs/values.yaml` only once this repository has the platform deploy
+   app's credentials (`PLATFORM_DEPLOY_APP_ID` variable and
+   `PLATFORM_DEPLOY_APP_KEY` secret, from Systems & Infra) and that folder is
+   on the platform's `main` (step 7). Until then, copy the tag and digest from
+   the workflow run into `values.yaml` by hand.
 3. **Authentik (S&I).** Create an OAuth2/OpenID provider and application with
    slug `macs`: confidential client, redirect URI
    `https://macs.monashautomation.com/api/auth/oauth2/callback/authentik`,
