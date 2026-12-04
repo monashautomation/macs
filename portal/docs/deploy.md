@@ -49,17 +49,37 @@ Systems & Infra member.
    block of `apps/macs/values.yaml`: API endpoints, token ids, storages,
    bridge/VLAN, VMID ranges, template VMIDs, GPU nodes and mapping name,
    NetBird address ranges. `portal/config.example.yaml` documents every key.
-6. **OpenBao (S&I).** Create `apps/macs` (kv v2) and a Kubernetes-auth role
-   `macs` bound to service account `macs-eso` in namespace `macs`, with:
+6. **OpenBao (S&I).** The same shape as every other app (platform
+   `docs/MIGRATION.md`, "Moving an app's secrets into OpenBao"), in the OpenBao UI:
+
+   1. **Secrets engine:** enable a KV **version 2** engine at path `macs`.
+   2. **Policy** `macs-policy`:
+
+      ```hcl
+      path "macs/data/*"     { capabilities = ["read"] }
+      path "macs/metadata/*" { capabilities = ["read", "list"] }
+      ```
+
+   3. **Kubernetes-auth role** `macs` (auth mount `kubernetes`): bound service
+      account `macs-eso`, bound namespace `macs`, alias source
+      `serviceaccount_uid`, policy `macs-policy`.
+   4. **Secret** `app` in the `macs` engine (so its full path is `macs/app`),
+      with these keys. Every key becomes an environment variable of the portal:
 
    | Key                                              | Value                                                           |
    | ------------------------------------------------ | --------------------------------------------------------------- |
-   | `POSTGRES_PASSWORD`                              | `openssl rand -hex 24` (hex, so it is URL-safe)                 |
+   | `POSTGRES_PASSWORD`                              | `openssl rand -hex 24` (hex, so it is safe inside a URL)        |
    | `DATABASE_URL`                                   | `postgresql://macs:<POSTGRES_PASSWORD>@macs-postgres:5432/macs` |
    | `BETTER_AUTH_SECRET`                             | `openssl rand -base64 48`                                       |
    | `AUTHENTIK_CLIENT_ID`, `AUTHENTIK_CLIENT_SECRET` | from step 3                                                     |
    | `SERVICE_KEYS`                                   | `{}`                                                            |
    | `RESEARCH_PVE_TOKEN`, `HOMELAB_PVE_TOKEN`        | token secrets from step 4                                       |
+
+   Optional later: `NOTIFY_WEBHOOK_URL` and `NOTIFY_WEBHOOK_TOKEN` (Discord bot).
+   External Secrets refreshes hourly; to pick up a change sooner, refresh the
+   `macs-secrets` ExternalSecret in Argo and restart the Deployment.
+   The image is private: the `macs` namespace is labelled `ma/ghcr-pull`, so
+   the platform copies the shared registry login in as `ghcr-pull-secret`.
 
    `BETTER_AUTH_SECRET` also derives lab secrets: rotating it signs everyone
    out and changes the shared secret of existing labs.

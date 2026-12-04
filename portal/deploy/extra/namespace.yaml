@@ -1,0 +1,7 @@
+# ma/ghcr-pull: the shared registry login (platform/ghcr-pull-secret) is copied in as ghcr-pull-secret.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: macs
+  labels:
+    ma/ghcr-pull: "true"
