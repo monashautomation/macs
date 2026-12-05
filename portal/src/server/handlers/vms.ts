@@ -8,6 +8,7 @@ import { core, type Log } from "@/server/core";
 import { HttpError, isAdmin, type Who } from "@/server/http";
 import { ProxmoxError, type Timeframe } from "@/server/proxmox/types";
 import { archiveVm, backupVm, restoreVm } from "@/server/services/backups";
+import { limitsFor } from "@/server/services/clusters";
 import { getImage, imageOut } from "@/server/services/images";
 import { BLUEPRINTS, blueprintOut } from "@/server/services/labs";
 import { applyNetworkPolicy } from "@/server/services/network";
@@ -88,6 +89,8 @@ export async function session(who: Who) {
     name: who.name,
     email: who.email,
     isAdmin: isAdmin(who),
+    /** Simulated clusters may be added here (development and demos). */
+    mockClusters: e.MOCK_CLUSTERS,
     sshPublicKey: profile?.sshPublicKey ?? "",
     unread: await db.notification.count({ where: { userId: who.id, readAt: null } }),
     consoleWsUrl:
@@ -103,8 +106,13 @@ export async function listClusters(who: Who) {
     where: { enabled: true, listed: true },
     orderBy: [{ category: "asc" }, { name: "asc" }],
   });
+  const pending = await db.quotaGrant.findMany({
+    where: { userId: who.id, status: "pending" },
+    select: { clusterId: true },
+  });
   for (const cl of c.cfg.clusters) {
     if (!canUse(cl, who)) continue;
+    const mine = await limitsFor(cl, who.id);
     let nodes: Awaited<ReturnType<ReturnType<typeof c.driver>["nodes"]>> = [];
     let error: string | null = null;
     try {
@@ -126,17 +134,21 @@ export async function listClusters(who: Who) {
       hasGpus: hasGpus(cl),
       gpuCount: cl.gpu.devices.length,
       hasBackups: !!cl.backup_storage,
+      // What applies to this person: the cluster's limits, raised by an approved increase.
       limits: {
-        maxCores: cl.limits.max_cores,
-        maxMemoryMb: cl.limits.max_memory_mb,
-        maxDiskGb: cl.limits.max_disk_gb,
+        maxCores: mine.limits.max_cores,
+        maxMemoryMb: mine.limits.max_memory_mb,
+        maxDiskGb: mine.limits.max_disk_gb,
       },
       quota: {
-        maxVms: cl.quota.max_vms,
-        maxCores: cl.quota.max_cores,
-        maxMemoryMb: cl.quota.max_memory_mb,
-        maxDiskGb: cl.quota.max_disk_gb,
+        maxVms: mine.quota.max_vms,
+        maxCores: mine.quota.max_cores,
+        maxMemoryMb: mine.quota.max_memory_mb,
+        maxDiskGb: mine.quota.max_disk_gb,
       },
+      limitsRaised: mine.raised,
+      /** Their request for higher limits that is waiting for a decision, if any. */
+      pendingIncrease: pending.some((p) => p.clusterId === cl.id),
       usage: await usage(who.id, cl.id),
       gpuRules: {
         maxReservationHours: cl.gpu.max_reservation_hours,
@@ -228,7 +240,9 @@ export async function createVm(who: Who, input: z.input<typeof VmCreate>) {
       throw new HttpError(422, "that does not look like an SSH public key");
     }
   }
-  const lim = cluster.limits;
+  // The cluster's limits, raised by this person's approved increase if they have one.
+  const mine = await limitsFor(cluster, who.id);
+  const lim = mine.limits;
   if (body.cores > lim.max_cores || body.memoryMb > lim.max_memory_mb || body.diskGb > lim.max_disk_gb) {
     throw new HttpError(
       422,
@@ -242,7 +256,7 @@ export async function createVm(who: Who, input: z.input<typeof VmCreate>) {
   if (await db.vm.findFirst({ where: { clusterId: cluster.id, name: body.name, status: { in: VM_LIVE } } })) {
     throw new HttpError(409, `a VM named ${body.name} already exists on ${cluster.name}`);
   }
-  const over = quotaError(cluster, await usage(who.id, cluster.id), body);
+  const over = quotaError({ name: cluster.name, quota: mine.quota }, await usage(who.id, cluster.id), body);
   if (over) throw new HttpError(422, over);
 
   const selfService = cluster.approval === "none";
@@ -343,7 +357,7 @@ export async function quickDeploy(who: Who, body: z.infer<typeof QuickDeploy>) {
   if (!image) throw new HttpError(422, "no suitable image is in the library for this cluster");
   if (image.kind === "iso") throw new HttpError(422, "installers are set up by hand; use the New VM form");
 
-  const lim = cluster.limits;
+  const lim = (await limitsFor(cluster, who.id)).limits;
   const size = { cores: setup?.cores ?? 2, memoryMb: setup?.memoryMb ?? 2048, diskGb: setup?.diskGb ?? 20 };
   if (size.cores > lim.max_cores || size.memoryMb > lim.max_memory_mb || size.diskGb > lim.max_disk_gb) {
     throw new HttpError(422, `${setup?.name ?? image.name} needs more than ${cluster.name} allows per VM`);
@@ -390,6 +404,7 @@ export async function vmDetail(who: Who, id: string) {
   const vm = await getVm(who, id, "use");
   const cluster = c.findCluster(vm.clusterId);
   const access = accessOf(who, vm);
+  const ownerLimits = cluster ? (await limitsFor(cluster, vm.ownerId)).limits : null;
   const out = vmOut(vm, await liveView(c, vm.clusterId), await c.vmBusy(vm.id));
   const image = await getImage(vm.clusterId, vm.imageSlug);
   const setup = vm.setupSlug ? await db.setup.findUnique({ where: { slug: vm.setupSlug } }) : null;
@@ -447,11 +462,11 @@ export async function vmDetail(who: Who, id: string) {
     lifetimeDays: cluster?.lifetime_days ?? 0,
     maxSnapshots: cluster?.max_snapshots ?? 0,
     canResize: cluster?.approval === "none" || isAdmin(who),
-    limits: cluster
+    limits: ownerLimits
       ? {
-          maxCores: cluster.limits.max_cores,
-          maxMemoryMb: cluster.limits.max_memory_mb,
-          maxDiskGb: cluster.limits.max_disk_gb,
+          maxCores: ownerLimits.max_cores,
+          maxMemoryMb: ownerLimits.max_memory_mb,
+          maxDiskGb: ownerLimits.max_disk_gb,
         }
       : null,
     image: image ? imageOut(image) : null,
@@ -600,7 +615,8 @@ export async function restore(who: Who, id: string, body: z.infer<typeof Restore
   if (!backup) throw new HttpError(404, "backup not found");
   if (vm.status === "archived" && !isAdmin(who)) {
     // Coming back from the archive counts against quota again.
-    const over = quotaError(cluster, await usage(vm.ownerId, cluster.id), vm);
+    const { quota } = await limitsFor(cluster, vm.ownerId);
+    const over = quotaError({ name: cluster.name, quota }, await usage(vm.ownerId, cluster.id), vm);
     if (over) throw new HttpError(422, over);
   }
   return { jobId: await startJob("restore", vm, who, (log) => restoreVm(core(), vm.id, backup.volid, log)) };

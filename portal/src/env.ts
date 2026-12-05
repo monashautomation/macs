@@ -26,7 +26,9 @@ const schema = z.object({
   AUTHENTIK_CLIENT_ID: z.string().min(1),
   AUTHENTIK_CLIENT_SECRET: z.string().min(1),
   /** Link back to the Authentik app library ("All apps"). */
-  AUTHENTIK_LIBRARY_URL: z.url().default("https://auth.monashautomation.com/if/user/#/library"),
+  AUTHENTIK_LIBRARY_URL: z.union([z.literal(""), z.url()]).default(""),
+  /** Your organisation's name, for "Sign in with …". Empty = plain "Sign in". */
+  ORG_NAME: z.string().default(""),
   /** Authentik groups that make someone an admin of this app. */
   ADMIN_GROUPS: csv,
   /** Authentik groups allowed to use the app at all. Empty = any signed-in Authentik user. */
@@ -46,14 +48,22 @@ const schema = z.object({
         return z.NEVER;
       }
     }),
-  /** Clusters, limits and network policy (YAML). Secrets inside it are `${ENV_VAR}` references. */
+  /**
+   * Optional seed file: clusters in it are imported the first time the portal
+   * starts. After that, clusters are managed in the app (Infrastructure > Clusters).
+   */
   MACS_CONFIG: z.string().default("./config.yaml"),
+  /** Allow simulated ("mock") clusters to be added in the app. For development and demos only. */
+  MOCK_CLUSTERS: z
+    .enum(["true", "false", ""])
+    .default("")
+    .transform((v) => v === "true"),
   /**
    * VM consoles are relayed over a websocket, which Next.js route handlers
    * cannot serve, so the app listens on a second port for them.
    */
   CONSOLE_WS_PORT: z.coerce.number().int().min(1).max(65535).default(3001),
-  /** Where browsers reach that port, e.g. wss://macs.monashautomation.com/console-ws. Default: ws(s)://<APP_URL host>:<port>/console-ws */
+  /** Where browsers reach that port, e.g. wss://portal.example.org/console-ws. Default: ws(s)://<APP_URL host>:<port>/console-ws */
   CONSOLE_WS_URL: z.string().default(""),
   /** How often GPU bookings are started and ended. */
   SCHEDULER_INTERVAL_SECONDS: z.coerce.number().int().min(1).default(30),
@@ -74,6 +84,12 @@ let cached: Env | undefined;
 export function env(): Env {
   cached ??= schema.parse(process.env);
   return cached;
+}
+
+/** The "all apps" page of the identity provider: the configured one, else Authentik's own library. */
+export function libraryUrl(): string {
+  const e = env();
+  return e.AUTHENTIK_LIBRARY_URL || `${new URL(e.AUTHENTIK_ISSUER).origin}/if/user/#/library`;
 }
 
 /** Test hook. */

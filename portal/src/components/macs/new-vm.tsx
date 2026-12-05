@@ -128,7 +128,7 @@ export function NewVm() {
     return (
       <EmptyState
         title="No cluster access yet"
-        description="Ask Systems & Infra to add you to a group in Authentik."
+        description="Ask the infrastructure team to give your account access to a cluster."
       />
     );
 
@@ -168,7 +168,7 @@ export function NewVm() {
                 <>
                   {c.approval === "none"
                     ? "Ready in a minute or two, no approval needed."
-                    : "Systems & Infra review each request."}
+                    : "The infrastructure team reviews each request."}
                   {c.network.description ? <span className="mt-1 block">{c.network.description}</span> : null}
                 </>
               }
@@ -316,9 +316,9 @@ export function NewVm() {
                     <span className="font-medium">Publish its address</span>
                     <span className="block text-xs text-muted-foreground">
                       Opens port{setup.ports.length > 1 ? "s" : ""}{" "}
-                      {setup.ports.map((x) => x.port).join(", ")} so it is reachable over NetBird
+                      {setup.ports.map((x) => x.port).join(", ")} so it is reachable
                       {cluster.network.serviceApproval === "required"
-                        ? " (after Systems & Infra approve)"
+                        ? " (after the infrastructure team approves)"
                         : ""}
                       .
                     </span>

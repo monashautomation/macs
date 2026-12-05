@@ -1,13 +1,17 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { isIP } from "node:net";
 import { parse } from "yaml";
 import { z } from "zod";
 import { env } from "@/env";
 
 /**
- * Cluster configuration: one YAML file (MACS_CONFIG). String values may use
- * ${VAR} or ${VAR:-default}, so Proxmox tokens stay in OpenBao/env, not the file.
- * Keys are snake_case to match the file.
+ * The shape of a cluster's settings. Clusters are managed in the app
+ * (Infrastructure > Clusters) and stored in the database; nothing about a
+ * particular site is built in.
+ *
+ * An optional YAML file (MACS_CONFIG) can seed clusters the first time the
+ * portal starts, which is how local development and the tests get theirs.
+ * String values in it may use ${VAR} or ${VAR:-default}. Keys are snake_case.
  */
 
 const cidr = z.string().refine((v) => {
@@ -87,7 +91,7 @@ const gpu = z
     "each gpu device needs pci unless gpu.mapping is set",
   );
 
-const cluster = z
+export const clusterSchema = z
   .object({
     id: z.string().regex(/^[a-z0-9-]+$/),
     name: z.string().min(1),
@@ -112,7 +116,7 @@ const cluster = z
     bridge: z.string().default(""),
     vlan: z.number().int().nullable().default(null),
     vmid_range: z.tuple([z.number().int(), z.number().int()]).default([1000, 1999]),
-    /** Show <vm-name>.<connect_domain> (e.g. the NetBird domain) ahead of raw IPs. */
+    /** Show <vm-name>.<connect_domain> (e.g. your VPN's DNS domain) ahead of raw IPs. */
     connect_domain: z.string().default(""),
     /** Proxmox storage id of the PBS datastore. Empty = no backups. */
     backup_storage: z.string().default(""),
@@ -173,13 +177,13 @@ const cluster = z
   );
 
 const schema = z
-  .object({ clusters: z.array(cluster).default([]) })
+  .object({ clusters: z.array(clusterSchema).default([]) })
   .refine(
     (c) => new Set(c.clusters.map((x) => x.id)).size === c.clusters.length,
     "cluster ids must be unique",
   );
 
-export type ClusterConfig = z.infer<typeof cluster>;
+export type ClusterConfig = z.infer<typeof clusterSchema>;
 export type GpuDeviceConfig = z.infer<typeof gpuDevice>;
 export type TemplateConfig = z.infer<typeof template>;
 export type MacsConfig = z.infer<typeof schema>;
@@ -207,11 +211,22 @@ export function parseConfig(yamlText: string, vars: Vars = process.env): MacsCon
   return schema.parse(expand(parse(yamlText) ?? {}, vars));
 }
 
-let cached: MacsConfig | undefined;
-
-export function config(): MacsConfig {
-  cached ??= parseConfig(readFileSync(env().MACS_CONFIG, "utf8"));
-  return cached;
+/**
+ * The seed file, if there is one. Also returns, per cluster, the name of the
+ * environment variable its secret was written as (`token_secret: ${NAME}`), so
+ * the seeded cluster keeps reading it from the environment.
+ */
+export function seedFile(): { clusters: ClusterConfig[]; secretEnv: Map<string, string> } {
+  const path = env().MACS_CONFIG;
+  if (!path || !existsSync(path)) return { clusters: [], secretEnv: new Map() };
+  const text = readFileSync(path, "utf8");
+  const raw = (parse(text) ?? {}) as { clusters?: Record<string, unknown>[] };
+  const secretEnv = new Map<string, string>();
+  for (const c of raw.clusters ?? []) {
+    const ref = String(c.token_secret ?? c.password ?? "").match(/^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$/)?.[1];
+    if (ref && typeof c.id === "string") secretEnv.set(c.id, ref);
+  }
+  return { clusters: parseConfig(text).clusters, secretEnv };
 }
 
 export const hasGpus = (c: ClusterConfig) => c.gpu.devices.length > 0;

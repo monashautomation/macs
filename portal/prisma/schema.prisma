@@ -34,6 +34,8 @@ model User {
   shares        VmShare[]
   labs          Lab[]
   notifications Notification[]
+  quotaGrants   QuotaGrant[]   @relation("QuotaGrantUser")
+  quotaReviews  QuotaGrant[]   @relation("QuotaGrantReviewer")
 
   @@map("users")
 }
@@ -368,4 +370,52 @@ model Audit {
 
   @@index([at])
   @@map("audit")
+}
+
+/// A Proxmox cluster the portal manages, added and edited by the infrastructure
+/// team in the app. `config` is the cluster's settings (the same shape as an
+/// entry of the optional seed file, validated by the cluster schema) without
+/// any secret.
+model Cluster {
+  id        String   @id
+  config    Json
+  /// The API token secret (or password), encrypted with a key derived from
+  /// BETTER_AUTH_SECRET. Never returned by any API.
+  secretEnc String   @default("")
+  /// Or: the name of an environment variable that holds it (from OpenBao).
+  secretEnv String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("clusters")
+}
+
+/// A person's raised limits on one cluster, requested by them and decided by
+/// the infrastructure team. 0 = the cluster's own value applies.
+/// status: pending -> approved | rejected; approved -> revoked.
+model QuotaGrant {
+  id            String    @id @default(cuid())
+  clusterId     String
+  userId        String
+  user          User      @relation("QuotaGrantUser", fields: [userId], references: [id], onDelete: Cascade)
+  /// Totals across the person's VMs on the cluster.
+  maxVms        Int       @default(0)
+  maxCores      Int       @default(0)
+  maxMemoryMb   Int       @default(0)
+  maxDiskGb     Int       @default(0)
+  /// Ceilings for a single VM.
+  vmCores       Int       @default(0)
+  vmMemoryMb    Int       @default(0)
+  vmDiskGb      Int       @default(0)
+  justification String    @default("")
+  status        String    @default("pending")
+  reviewNote    String    @default("")
+  reviewedById  String?
+  reviewedBy    User?     @relation("QuotaGrantReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  createdAt     DateTime  @default(now())
+  decidedAt     DateTime?
+
+  @@index([userId, clusterId, status])
+  @@index([status])
+  @@map("quota_grants")
 }

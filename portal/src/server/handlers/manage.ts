@@ -5,6 +5,7 @@ import { canUse } from "@/server/config";
 import { Busy, core } from "@/server/core";
 import { HttpError, isAdmin, type Who } from "@/server/http";
 import { ProxmoxError } from "@/server/proxmox/types";
+import { limitsFor } from "@/server/services/clusters";
 import { localClock, validTimeZone } from "@/server/services/housekeeping";
 import { getImage } from "@/server/services/images";
 import { BLUEPRINTS, deployLab } from "@/server/services/labs";
@@ -153,13 +154,14 @@ export async function resize(who: Who, id: string, body: z.infer<typeof Resize>)
   if (cluster.approval !== "none" && !isAdmin(who)) {
     throw new HttpError(
       403,
-      `VMs on ${cluster.name} were sized by approval; ask Systems & Infra to resize it`,
+      `VMs on ${cluster.name} were sized by approval; ask the infrastructure team to resize it`,
     );
   }
   if (body.cores === vm.cores && body.memoryMb === vm.memoryMb && body.diskGb === vm.diskGb)
     throw new HttpError(422, "that is the size it already has");
   if (body.diskGb < vm.diskGb) throw new HttpError(422, "a disk can grow but not shrink");
-  const lim = cluster.limits;
+  const theirs = await limitsFor(cluster, vm.ownerId);
+  const lim = theirs.limits;
   if (body.cores > lim.max_cores || body.memoryMb > lim.max_memory_mb || body.diskGb > lim.max_disk_gb) {
     throw new HttpError(
       422,
@@ -174,7 +176,7 @@ export async function resize(who: Who, id: string, body: z.infer<typeof Resize>)
       memoryMb: used.memoryMb - vm.memoryMb,
       diskGb: used.diskGb - vm.diskGb,
     };
-    const over = quotaError(cluster, without, body, 0);
+    const over = quotaError({ name: cluster.name, quota: theirs.quota }, without, body, 0);
     if (over) throw new HttpError(422, over);
   }
   await c.audit(
@@ -433,7 +435,8 @@ export async function createLab(who: Who, body: z.infer<typeof LabCreate>) {
     if (m.setupSlug && !(await db.setup.findFirst({ where: { slug: m.setupSlug, enabled: true } })))
       throw new HttpError(422, `the ${m.setupSlug} setup this lab needs is switched off`);
   }
-  const lim = cluster.limits;
+  const mine = await limitsFor(cluster, who.id);
+  const lim = mine.limits;
   if (
     members.some(
       (m) => m.cores > lim.max_cores || m.memoryMb > lim.max_memory_mb || m.diskGb > lim.max_disk_gb,
@@ -450,7 +453,12 @@ export async function createLab(who: Who, body: z.infer<typeof LabCreate>) {
     memoryMb: members.reduce((n, m) => n + m.memoryMb, 0),
     diskGb: members.reduce((n, m) => n + m.diskGb, 0),
   };
-  const over = quotaError(cluster, await usage(who.id, cluster.id), total, members.length);
+  const over = quotaError(
+    { name: cluster.name, quota: mine.quota },
+    await usage(who.id, cluster.id),
+    total,
+    members.length,
+  );
   if (over) throw new HttpError(422, over);
 
   const profile = await db.profile.findUnique({ where: { userId: who.id } });

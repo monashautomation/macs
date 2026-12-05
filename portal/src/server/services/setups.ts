@@ -73,7 +73,7 @@ const port = (
   protocol: SetupPort["protocol"] = "tcp",
 ): SetupPort => ({ name, port: p, scheme, protocol });
 
-/** Starter library, added on first start. Systems & Infra edit, hide or add to it in the app. */
+/** Starter library, added on first start. The infrastructure team edit, hide or add to it in the app. */
 export const BUILTIN: Builtin[] = [
   {
     slug: "docker",
@@ -361,7 +361,7 @@ export async function installSetup(core: Core, vmId: string, log: Log, publish =
       log(
         status === "published"
           ? `published ${ports.map((p) => p.port).join(", ")}`
-          : "asked Systems & Infra to publish its ports",
+          : "asked the infrastructure team to publish its ports",
       );
     }
   }

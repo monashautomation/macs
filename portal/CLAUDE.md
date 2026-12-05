@@ -37,11 +37,14 @@ node scripts/mock-authentik.mjs   # dev-only sign-in; with MACS_CONFIG=./config.
 - The engine keeps state in memory (`src/server/core.ts`): the app is a single replica. Don't add anything that assumes two.
 - GPU holders are always derived from live `hostpci` config, never stored.
 - Firewall rules the portal owns are marked `macs:`; never touch others.
-- Cluster config keys are snake_case (they mirror the YAML); everything else is camelCase.
+- Cluster settings keys are snake_case (`clusterSchema` in `src/server/config.ts`); everything else is camelCase.
+- Nothing site-specific in code: no cluster names, addresses, group names, VPN or team names. Clusters live in the database and are managed in the app (`services/clusters.ts`); wording stays generic ("the infrastructure team"); an organisation's own names come from settings (`ORG_NAME`, a cluster's network description).
+- A cluster's API secret is stored only encrypted (`secretbox.ts`) or as the name of an environment variable. No API response, log or audit entry may contain it; admin output goes through `adminClusters`, which never includes it.
+- Limits and quotas are always read through `limitsFor(cluster, userId)`, which applies a person's approved increase; never read `cluster.limits` or `cluster.quota` directly when checking a request.
 - Setup scripts run as root in members' VMs: only admin routes may read or write `Setup.script`, and member-facing output must never include it.
 - A generated VM password is returned once from create and passed to provisioning through `core.setIntent`; never write it to the database, a job log or the audit log.
 - The same goes for a rebuild's or reset's password and a lab's secret (`labSecret` derives it; it is not stored). Passwords reach a guest only through `cipassword` or `setGuestPassword`, never inside a script.
 - `getVm(who, id)` means owner or admin. Pass `"use"` only for what someone a VM is shared with may do: view, power, console/terminal, extend, add a key.
 - Anything typed by a user that ends up in a guest script (SSH keys) is rebuilt from validated parts first (`normalizeKeys`).
 - Tell people about things that happen while they are away with `notify`/`notifyVm`; identify them to the webhook by `sub`, never email.
-- Never point tests or `config.dev.yaml` at a real cluster.
+- Never point tests or `config.dev.yaml` (a seed file of simulated clusters) at a real cluster.

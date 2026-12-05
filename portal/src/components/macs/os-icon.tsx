@@ -14,7 +14,7 @@ import {
 } from "simple-icons";
 
 const MARKS: [RegExp, { path: string; title: string }][] = [
-  [/ubuntu|golden-jam/i, siUbuntu],
+  [/ubuntu/i, siUbuntu],
   [/debian/i, siDebian],
   [/nix/i, siNixos],
   [/fedora/i, siFedora],

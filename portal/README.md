@@ -88,7 +88,7 @@ TEST_DATABASE_URL=postgresql://postgres:dev@localhost:5432/macs_test pnpm test
 ```
 src/app/                 pages and API routes (thin)
 src/components/macs/     this app's screens, built from @monashautomation/ui components
-src/server/config.ts     cluster config file (YAML, zod-validated)
+src/server/config.ts     the shape of a cluster's settings (zod); the optional seed file
 src/server/proxmox/      Proxmox REST client, and the mock used in dev/tests
 src/server/services/     the engine: provisioning, GPUs, scheduler, backups, firewall, images
 src/server/handlers/     what each API route does (authorisation, validation, ownership)
@@ -113,19 +113,34 @@ need a token for it.
 
 ## Configuration
 
-Two places:
+Nothing about a particular site is built in. Three places hold settings:
 
-- **Environment** (`src/env.ts`, `.env.example`): the template's settings
-  (`APP_URL`, `DATABASE_URL`, `AUTHENTIK_*`, `ADMIN_GROUPS`, `MEMBER_GROUPS`…)
-  plus `MACS_CONFIG`, `CONSOLE_WS_PORT`, `CONSOLE_WS_URL`,
-  `SCHEDULER_INTERVAL_SECONDS`. Secrets come from OpenBao.
-- **Cluster file** (`MACS_CONFIG`, see `config.example.yaml`): the clusters,
-  their limits, GPUs and network policy. It holds no secrets: Proxmox tokens
-  are `${ENV_VAR}` references.
+- **Environment** (`src/env.ts`, `.env.example`): where the app runs and how
+  people sign in (`APP_URL`, `DATABASE_URL`, `AUTHENTIK_*`, `ADMIN_GROUPS`,
+  `MEMBER_GROUPS`, `ORG_NAME`…), plus `CONSOLE_WS_PORT`, `CONSOLE_WS_URL` and
+  `SCHEDULER_INTERVAL_SECONDS`.
+- **Clusters, in the app** (Infrastructure → Clusters): each Proxmox cluster's
+  connection, who may use it, whether VMs are self-service or approved, limits
+  and quotas, placement, housekeeping, network policy and GPUs. Stored in the
+  database and applied the moment they are saved; adding a cluster needs no
+  deploy. The API token secret is stored encrypted (AES-256-GCM, key derived
+  from `BETTER_AUTH_SECRET`) or read from an environment variable you name; no
+  API returns it either way.
+- **An optional seed file** (`MACS_CONFIG`, see `config.example.yaml`): clusters
+  in it are imported the first time the portal starts, which is how local
+  development and the tests get theirs. After that the app's copy is the one
+  that counts.
 
 Roles: `MEMBER_GROUPS` decides who may use the app at all, `ADMIN_GROUPS` is
-Systems & Infra, and each cluster's `allowed_groups` decides who can use that
-cluster. Groups refresh at every sign-in.
+the infrastructure team, and each cluster's allowed groups decide who can use
+that cluster. Groups refresh at every sign-in.
+
+**Limits and asking for more.** Each cluster has a largest-VM size and a total
+per person. Someone who needs more asks from My VMs (the numbers they want and
+why); the request appears under Approvals, where the infrastructure team can
+approve it, approve different numbers, or decline. An approval raises the
+limits for that person on that cluster only, can be taken back later, and never
+touches their existing VMs. Administrators are not limited.
 
 ### Authentik
 
@@ -175,8 +190,7 @@ is shut down, migrated to the node of a free GPU if needed
 reverse. If every GPU is held, the scheduler may take one from a portal VM with
 no active booking. It never touches VMs the portal does not manage.
 
-**Images.** `templates:` in the cluster file only seeds the library on first
-start; after that it is curated under Infrastructure → Image library, which
+**Images.** Each cluster's library is curated under Infrastructure → Image library, which
 lists templates and ISOs found on the cluster. ISO installs create an empty
 UEFI/q35 VM booted from the installer.
 
@@ -287,22 +301,20 @@ day, so de-duplicate on `id`. This is the hook for the Discord bot: it maps
 
 ## Deploying
 
-Runs at `https://macs.monashautomation.com`. The step-by-step, including what
-Systems & Infra must create first (Authentik application, Proxmox tokens,
-OpenBao keys, the route), is in [`docs/deploy.md`](docs/deploy.md).
-
-The Application, Helm values and cluster file live in central-platform-argocd
-under `apps/macs/`; this repo's `portal/deploy/extra/` holds the ExternalSecret,
-Postgres (with a nightly dump) and the NetworkPolicies. Three things differ
-from a template app:
+The portal is one container plus Postgres; `Dockerfile` and `deploy/extra/`
+(ExternalSecret, Postgres with a nightly dump, NetworkPolicies) are what our
+own cluster uses, and [`docs/deploy.md`](docs/deploy.md) is the runbook for
+that deployment. Three things matter anywhere:
 
 1. **One replica** (`strategy: Recreate`). The scheduler, running jobs and
    console sessions are in memory. After a restart, interrupted jobs are marked
    failed and bookings resume on the next scheduler pass.
-2. **Two ports:** 3000 (app) and 3001 (console and terminal relay); the ingress
-   routes `/console-ws` to 3001 and `CONSOLE_WS_URL` tells browsers where that is.
-3. **Cluster file** mounted from a ConfigMap at `/config/config.yaml`, and the
-   NetworkPolicy allows egress to the Proxmox API (8006).
+2. **Two ports:** 3000 (app) and 3001 (console and terminal relay); route
+   `/console-ws` to 3001 and set `CONSOLE_WS_URL` to where browsers reach it.
+3. **Network:** the app must reach each Proxmox API (8006 by default).
+
+Clusters are then added in the app, so a deployment carries no cluster
+settings.
 
 CI is `.github/workflows/portal-ci.yml` at the repo root. It builds, scans and
 signs the image from `portal/` with the same steps as the platform's reusable

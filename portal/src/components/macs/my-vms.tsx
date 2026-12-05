@@ -2,18 +2,29 @@
 
 import { Badge } from "@monashautomation/ui/badge";
 import { Button } from "@monashautomation/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@monashautomation/ui/dialog";
 import { EmptyState } from "@monashautomation/ui/empty-state";
+import { Input } from "@monashautomation/ui/input";
 import { Meter } from "@monashautomation/ui/meter";
 import { PageHeader } from "@monashautomation/ui/page-header";
 import { SectionCard } from "@monashautomation/ui/section-card";
 import { Skeleton } from "@monashautomation/ui/skeleton";
 import { StatTile } from "@monashautomation/ui/stat-tile";
 import { StatusBadge } from "@monashautomation/ui/status-badge";
+import { Textarea } from "@monashautomation/ui/textarea";
 import { Cpu, Hourglass, MemoryStick, Network, Plus, Power, Server } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import { useConfirm } from "@/components/providers";
 import { api, type Cluster, type Lab, useAct, useClusters, useLabs, useVms, type Vm } from "@/lib/client";
-import { VmTable } from "./common";
+import { Field, Note, VmTable } from "./common";
 import { HelpTip } from "./help";
 
 /** A lab's VMs together, with the one thing you do to a whole lab: delete it. */
@@ -73,10 +84,104 @@ function Quota({ label, used, max, unit = "" }: { label: string; used: number; m
   );
 }
 
+/** Ask for higher limits on a cluster: the numbers wanted and why. */
+function RaiseLimits({ c, open, onClose }: { c: Cluster; open: boolean; onClose: () => void }) {
+  const start = {
+    maxVms: c.quota.maxVms,
+    maxCores: c.quota.maxCores,
+    maxMemoryGb: c.quota.maxMemoryMb / 1024,
+    maxDiskGb: c.quota.maxDiskGb,
+    vmCores: c.limits.maxCores,
+    vmMemoryGb: c.limits.maxMemoryMb / 1024,
+    vmDiskGb: c.limits.maxDiskGb,
+  };
+  const [want, setWant] = useState(start);
+  const [why, setWhy] = useState("");
+  const send = useAct(
+    () =>
+      api("/increases", {
+        method: "POST",
+        body: {
+          clusterId: c.id,
+          maxVms: want.maxVms,
+          maxCores: want.maxCores,
+          maxMemoryMb: Math.round(want.maxMemoryGb * 1024),
+          maxDiskGb: want.maxDiskGb,
+          vmCores: want.vmCores,
+          vmMemoryMb: Math.round(want.vmMemoryGb * 1024),
+          vmDiskGb: want.vmDiskGb,
+          justification: why,
+        },
+      }).then(onClose),
+    { quiet: true, success: "Request sent" },
+  );
+  const field = (key: keyof typeof start, label: string) =>
+    // A total of 0 means there is no limit, so there is nothing to raise.
+    start[key] === 0 && key.startsWith("max") ? null : (
+      <Field key={key} label={label} htmlFor={`raise-${key}`} hint={`now ${start[key]}`}>
+        <Input
+          id={`raise-${key}`}
+          type="number"
+          min={start[key]}
+          value={want[key]}
+          onChange={(e) => setWant({ ...want, [key]: Number(e.target.value) })}
+        />
+      </Field>
+    );
+  const changed = (Object.keys(start) as (keyof typeof start)[]).some((k) => want[k] > start[k]);
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Ask for higher limits on {c.name}</DialogTitle>
+          <DialogDescription>
+            Change the numbers you need raised. The infrastructure team decide and you are notified.
+          </DialogDescription>
+        </DialogHeader>
+        <p className="text-sm font-semibold">Total across your VMs</p>
+        <div className="grid grid-cols-2 gap-3">
+          {field("maxVms", "VMs")}
+          {field("maxCores", "vCPUs")}
+          {field("maxMemoryGb", "Memory (GB)")}
+          {field("maxDiskGb", "Disk (GB)")}
+        </div>
+        <p className="text-sm font-semibold">Largest single VM</p>
+        <div className="grid grid-cols-3 gap-3">
+          {field("vmCores", "vCPUs")}
+          {field("vmMemoryGb", "Memory (GB)")}
+          {field("vmDiskGb", "Disk (GB)")}
+        </div>
+        <Field label="What do you need it for?" htmlFor="raise-why">
+          <Textarea id="raise-why" rows={3} value={why} onChange={(e) => setWhy(e.target.value)} />
+        </Field>
+        {send.error ? <Note tone="danger">{send.error.message}</Note> : null}
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button disabled={!changed || !why.trim() || send.isPending} onClick={() => send.mutate()}>
+            Send request
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function ClusterCard({ c }: { c: Cluster }) {
   const q = c.quota;
+  const [raising, setRaising] = useState(false);
   return (
     <SectionCard
+      actions={
+        c.pendingIncrease ? (
+          <StatusBadge tone="warning">higher limits requested</StatusBadge>
+        ) : (
+          <Button variant="ghost" size="sm" onClick={() => setRaising(true)}>
+            Ask for more
+          </Button>
+        )
+      }
       title={
         <>
           {c.name} <HelpTip topic="cluster" label={c.name} />
@@ -85,6 +190,7 @@ function ClusterCard({ c }: { c: Cluster }) {
           </StatusBadge>
           {c.hasGpus ? <Badge variant="secondary">{c.gpuCount} GPUs</Badge> : null}
           {c.network.isolated ? <Badge variant="secondary">isolated network</Badge> : null}
+          {c.limitsRaised ? <Badge variant="secondary">raised limits</Badge> : null}
         </>
       }
     >
@@ -110,6 +216,11 @@ function ClusterCard({ c }: { c: Cluster }) {
           <Quota label="Disk" used={c.usage.diskGb} max={q.maxDiskGb} unit=" GB" />
         </div>
       ) : null}
+      <p className="mt-3 text-xs text-muted-foreground">
+        Up to {c.limits.maxCores} vCPUs, {c.limits.maxMemoryMb / 1024} GB memory and {c.limits.maxDiskGb} GB
+        disk per VM.
+      </p>
+      {raising ? <RaiseLimits c={c} open onClose={() => setRaising(false)} /> : null}
     </SectionCard>
   );
 }
@@ -143,7 +254,7 @@ export function MyVms() {
       {none ? (
         <EmptyState
           title="No cluster access yet"
-          description="Your account is not in a group with access to any cluster. Ask Systems & Infra to add you in Authentik."
+          description="Your account is not in a group with access to any cluster. Ask the infrastructure team to give your account access."
         />
       ) : (
         <div className="space-y-6">
@@ -172,7 +283,7 @@ export function MyVms() {
                 label="Waiting for approval"
                 value={waiting}
                 tone={waiting ? "warning" : "default"}
-                detail={waiting ? "Systems & Infra have been asked" : "nothing pending"}
+                detail={waiting ? "the infrastructure team has been asked" : "nothing pending"}
               />
             </div>
           ) : null}

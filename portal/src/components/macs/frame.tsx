@@ -23,6 +23,7 @@ export interface FrameProps {
 const INFRA: [string, string][] = [
   ["/infra", "Overview"],
   ["/infra/approvals", "Approvals"],
+  ["/infra/clusters", "Clusters"],
   ["/infra/machines", "Virtual machines"],
   ["/infra/gpus", "GPUs"],
   ["/infra/images", "Image library"],

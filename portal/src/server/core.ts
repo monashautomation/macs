@@ -2,8 +2,7 @@ import { randomBytes } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { logger } from "@/lib/logger";
-import { type ClusterConfig, config, type MacsConfig } from "@/server/config";
-import { ProxmoxClient } from "@/server/proxmox/client";
+import type { ClusterConfig, MacsConfig } from "@/server/config";
 import { MockProxmox } from "@/server/proxmox/mock";
 import type { ConsoleStream, ProxmoxDriver, PveVm } from "@/server/proxmox/types";
 
@@ -39,17 +38,35 @@ export class Core {
     readonly cfg: MacsConfig,
     drivers?: Map<string, ProxmoxDriver>,
   ) {
-    this.drivers =
-      drivers ??
-      new Map(
-        cfg.clusters.map((c) => [
-          c.id,
-          c.driver === "mock"
-            ? new MockProxmox(c, { delayMs: 600, demo: true, stateFile: `.mock-state-${c.id}.json` })
-            : new ProxmoxClient(c),
-        ]),
-      );
+    this.drivers = drivers ?? new Map();
   }
+
+  /**
+   * Add a cluster, or replace its settings. Clusters come from the database
+   * (services/clusters.ts) and can change while the app runs.
+   */
+  setCluster(cfg: ClusterConfig, driver?: ProxmoxDriver) {
+    const at = this.cfg.clusters.findIndex((c) => c.id === cfg.id);
+    if (at >= 0) this.cfg.clusters[at] = cfg;
+    else this.cfg.clusters.push(cfg);
+    const current = this.drivers.get(cfg.id);
+    if (driver) this.drivers.set(cfg.id, driver);
+    // A simulated cluster keeps its pretend VMs when its settings change.
+    else if (current instanceof MockProxmox && cfg.driver === "mock") current.cfg = cfg;
+    else this.drivers.set(cfg.id, this.driverFactory(cfg));
+    this.invalidate(cfg.id);
+  }
+
+  removeCluster(id: string) {
+    this.cfg.clusters = this.cfg.clusters.filter((c) => c.id !== id);
+    this.drivers.delete(id);
+    this.invalidate(id);
+  }
+
+  /** Set by services/clusters.ts (avoids importing the Proxmox client here twice over). */
+  driverFactory: (cfg: ClusterConfig) => ProxmoxDriver = () => {
+    throw new Error("no driver factory");
+  };
 
   cluster(id: string): ClusterConfig {
     const c = this.cfg.clusters.find((x) => x.id === id);
@@ -233,7 +250,8 @@ const globalForCore = globalThis as unknown as { macsCore?: Core };
 
 /** One engine per process, shared by route handlers and instrumentation. */
 export function core(): Core {
-  globalForCore.macsCore ??= new Core(config());
+  // Starts empty: boot() loads the clusters from the database.
+  globalForCore.macsCore ??= new Core({ clusters: [] });
   return globalForCore.macsCore;
 }
 

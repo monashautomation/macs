@@ -2,6 +2,7 @@ import { env } from "@/env";
 import { logger } from "@/lib/logger";
 import { startConsoleServer } from "@/server/console-server";
 import { core } from "@/server/core";
+import { loadClusters, seedClusters } from "@/server/services/clusters";
 import { seedImages } from "@/server/services/images";
 import { runScheduler } from "@/server/services/schedule";
 import { seedSetups } from "@/server/services/setups";
@@ -17,7 +18,9 @@ export async function boot() {
   if (globalForBoot.macsBooted) return;
   globalForBoot.macsBooted = true;
   const e = env();
-  const c = core(); // loads and validates the cluster config: fail fast if it is wrong
+  const c = core();
+  await seedClusters(); // first start only: the optional seed file
+  await loadClusters(c);
   await seedImages(c.cfg);
   await seedSetups();
   await c.recover();

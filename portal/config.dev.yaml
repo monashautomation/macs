@@ -3,7 +3,7 @@ clusters:
   - id: research
     name: Research cluster
     kind: research
-    description: 5 nodes on Ceph with RTX 4090s. Requests are reviewed by Systems & Infra.
+    description: 5 nodes on Ceph with RTX 4090s. Requests are reviewed by the infrastructure team.
     driver: mock
     allowed_groups: [automation-members]
     approval: required
@@ -69,10 +69,10 @@ clusters:
     # default_image: ubuntu                # image setups install on; default: first Ubuntu/Debian template
     network:
       label: Homelab network
-      description: VMs are isolated from each other. Reach yours over NetBird, and publish ports to share a service.
+      description: VMs are isolated from each other. Reach yours over the VPN, and publish ports to share a service.
       isolate: true
       access_ports: [22]
-      access_sources: [100.64.0.0/10] # NetBird range
+      access_sources: [100.64.0.0/10] # the VPN range
       services: true
       public_sources: [100.64.0.0/10]
     limits: { max_cores: 4, max_memory_mb: 8192, max_disk_gb: 80 }

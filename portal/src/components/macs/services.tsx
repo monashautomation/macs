@@ -21,7 +21,7 @@ export function Services() {
         title="Public services"
         description={
           <>
-            {`VMs on ${hosts.join(" and ") || "the homelab"} cannot reach each other. A VM's owner can publish individual ports, which makes them reachable over NetBird. To add your own, open one of your VMs.`}{" "}
+            {`VMs on ${hosts.join(" and ") || "isolated clusters"} cannot reach each other. A VM's owner can publish individual ports, which makes them reachable from the addresses the cluster allows. To add your own, open one of your VMs.`}{" "}
             <HelpTip topic="serviceList" label="published services" />
           </>
         }

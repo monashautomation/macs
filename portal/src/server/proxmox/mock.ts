@@ -51,7 +51,7 @@ export class MockProxmox implements ProxmoxDriver {
   private readonly stateFile?: string;
 
   constructor(
-    readonly cfg: ClusterConfig,
+    public cfg: ClusterConfig,
     private readonly opts: { delayMs?: number; demo?: boolean; stateFile?: string } = {},
   ) {
     this.nodeNames = [...new Set(cfg.gpu.devices.map((d) => d.node))].sort();

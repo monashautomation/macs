@@ -16,6 +16,7 @@ import { notifyVm } from "@/server/services/notify";
 import { SetupPort, setupOut } from "@/server/services/setups";
 import { provision, VM_LIVE } from "@/server/services/vms";
 import { busyVmIds, liveViews, serviceOut, vmOut } from "@/server/views";
+import { increaseOut } from "./clusters";
 import { startJob } from "./vms";
 
 /** Handlers for the infrastructure workspace. Every route that calls these requires the admin role. */
@@ -50,9 +51,15 @@ export async function approvals() {
     ),
     busyVmIds(vms.map((v) => v.id)),
   ]);
+  const increases = await db.quotaGrant.findMany({
+    where: { status: "pending" },
+    include: { user: true },
+    orderBy: { createdAt: "asc" },
+  });
   return {
     vms: vms.map((v) => vmOut(v, lives.get(v.clusterId)!, busy.has(v.id))),
     services: services.map((s) => serviceOut(c, s)),
+    increases: await Promise.all(increases.map(increaseOut)),
   };
 }
 

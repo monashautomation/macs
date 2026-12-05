@@ -10,4 +10,5 @@ Object.assign(process.env, {
   ADMIN_GROUPS: "admins",
   MEMBER_GROUPS: "",
   LOG_LEVEL: "error",
+  MOCK_CLUSTERS: "true",
 });

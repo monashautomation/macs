@@ -32,7 +32,7 @@ export const HELP = {
       ["Running", "switched on."],
       ["Stopped", "switched off, disk kept."],
       ["Working", "the portal is changing it."],
-      ["Awaiting approval", "Systems & Infra have not decided yet."],
+      ["Awaiting approval", "the infrastructure team has not decided yet."],
       ["Expired", "shut down until someone extends it."],
     ],
   },
@@ -41,7 +41,7 @@ export const HELP = {
     body: "GPUs are shared and booked by the hour.",
     terms: [
       ["Eligible", "approved to book GPU time."],
-      ["Requested", "waiting for Systems & Infra."],
+      ["Requested", "waiting for the infrastructure team."],
       ["Attached", "a GPU is plugged in right now."],
     ],
   },
@@ -50,7 +50,7 @@ export const HELP = {
     body: "Pick the cluster for this VM.",
     terms: [
       ["Self-service", "created straight away, within your quota."],
-      ["Needs approval", "a request goes to Systems & Infra first."],
+      ["Needs approval", "a request goes to the infrastructure team first."],
     ],
   },
   newHow: {
@@ -92,7 +92,7 @@ export const HELP = {
   },
   vmid: {
     title: "VMID",
-    body: "The VM's number in Proxmox. Quote it when asking Systems & Infra about this VM.",
+    body: "The VM's number in Proxmox. Quote it when asking the infrastructure team about this VM.",
   },
   expiry: {
     title: "Runs until",
@@ -112,12 +112,12 @@ export const HELP = {
     terms: [
       ["Terminal", "a text login in your browser, with copy and paste."],
       ["Console", "the VM's screen and keyboard, as if you sat in front of it."],
-      ["SSH / remote desktop", "from your own computer, with NetBird running."],
+      ["SSH / remote desktop", "from your own computer, over the network this cluster is reachable on."],
     ],
   },
   services: {
     title: "Public services",
-    body: "VMs here are isolated: nothing can connect to them except you, on the login port. Publishing a port opens just that port to everyone on NetBird, so others can use a website or server you run.",
+    body: "VMs here are isolated: nothing can connect to them except you, on the login port. Publishing a port opens just that port to the addresses this cluster allows, so others can use a website or server you run.",
   },
   gpu: {
     title: "GPU time",
@@ -199,7 +199,7 @@ export const HELP = {
   },
   serviceList: {
     title: "Published services",
-    body: "Websites and servers other members run on their VMs and have chosen to share. Connect to NetBird to open them. They are run by their owners, not by Systems & Infra.",
+    body: "Websites and servers other members run on their VMs and have chosen to share. You need to be on a network that can reach them. They are run by their owners, not by the infrastructure team.",
   },
   gpuDevice: {
     title: "A GPU",
@@ -228,7 +228,7 @@ export const HELP = {
     terms: [
       ["New VM", "approving creates it straight away."],
       ["GPU access", "lets an existing VM book GPU time. It does not attach a GPU."],
-      ["Publish a service", "opens one port on the VM's firewall to NetBird."],
+      ["Publish a service", "opens one port on the VM's firewall to the addresses the cluster allows."],
     ],
   },
   allVms: {
@@ -262,7 +262,7 @@ export const HELP = {
   },
   setupsAdmin: {
     title: "Ready-made setups",
-    body: "Each setup is a bash script the portal runs as root inside a member's new VM, through the guest agent. Only Systems & Infra can read or change the scripts, so review them like any code that runs with full rights.",
+    body: "Each setup is a bash script the portal runs as root inside a member's new VM, through the guest agent. Only the infrastructure team can read or change the scripts, so review them like any code that runs with full rights.",
     terms: [
       ["Hidden", "no longer offered; existing VMs are unaffected."],
       ["Labs only", "used by a lab blueprint, not shown in the library."],
@@ -309,6 +309,75 @@ export const HELP = {
   clusterLoad: {
     title: "Cluster load",
     body: "Average CPU and memory in use across the cluster's servers over the last day, from Proxmox. It counts everything running there, not just portal VMs.",
+  },
+  clustersAdmin: {
+    title: "Clusters",
+    body: "Every cluster the portal manages is set up here, not in a file. Adding one needs only its API address and an API token; the rest are rules you can change at any time.",
+    terms: [
+      ["Out of service", "its settings or secret cannot be used; fix them and save."],
+      ["Remove", "possible once no VMs managed here are on it. Proxmox is not touched."],
+    ],
+  },
+  clusterConnection: {
+    title: "Connection",
+    body: "How the portal reaches Proxmox. Test connection tries these settings without saving and reports the nodes it finds.",
+    terms: [
+      [
+        "Token secret",
+        "stored encrypted, or read from an environment variable. Never shown again either way.",
+      ],
+      ["API address", "any one node of the cluster, reachable from where the portal runs."],
+    ],
+  },
+  clusterPolicy: {
+    title: "Access and approval",
+    body: "Who sees this cluster, and what happens when they ask for a VM.",
+    terms: [
+      ["Self-service", "VMs are created immediately, within the limits. People can ask for higher limits."],
+      ["Approval", "each request waits for the infrastructure team."],
+      ["Groups", "leave empty to offer the cluster to everyone who can sign in."],
+    ],
+  },
+  clusterLimits: {
+    title: "Limits",
+    body: "Applied to everyone on this cluster except administrators. Someone who needs more asks from My VMs, and their request appears under Approvals.",
+    terms: [
+      ["Largest single VM", "the most one VM may have."],
+      ["Total per person", "the most one person's VMs may add up to. 0 means no limit."],
+    ],
+  },
+  clusterPlacement: {
+    title: "Where VMs go",
+    body: "The storage and network new VMs are created on, and the block of VM IDs the portal may use. Use the names exactly as Proxmox shows them.",
+  },
+  clusterLifecycle: {
+    title: "Features and housekeeping",
+    body: "What is offered on this cluster, and how unused VMs are reclaimed. Expired and idle VMs are shut down, never deleted.",
+    terms: [
+      ["Lifetime", "days before a VM is shut down unless its owner extends it."],
+      [
+        "Idle",
+        "days of almost no CPU or network before the owner is warned; the VM stops after the second number.",
+      ],
+    ],
+  },
+  clusterGpus: {
+    title: "GPUs",
+    body: "List each GPU and the node it is in. People with approved VMs book time, and the portal attaches a free GPU when the booking starts.",
+    terms: [
+      [
+        "Resource mapping",
+        "one Proxmox PCI mapping that contains every GPU. API tokens can only attach mapped devices.",
+      ],
+    ],
+  },
+  raiseLimits: {
+    title: "Asking for more",
+    body: "If the limits here are too small for what you are doing, say what you need and why. The infrastructure team decide, and you are notified either way. Your existing VMs are not affected.",
+  },
+  increases: {
+    title: "Higher limits",
+    body: "Requests from people who need more than a cluster's limits. Approving raises the limits for that person on that cluster only. You can change the numbers before approving, and take raised limits back later; their VMs are never touched.",
   },
 } as const satisfies Record<string, Topic>;
 

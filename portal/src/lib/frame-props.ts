@@ -1,14 +1,15 @@
-import { env } from "@/env";
+import { env, libraryUrl } from "@/env";
 import type { Principal } from "@/lib/authz";
-import { canUse, config, hasGpus } from "@/server/config";
+import { canUse, hasGpus } from "@/server/config";
+import { core } from "@/server/core";
 
 /** What the app frame needs to draw the nav for this person. */
 export function frameProps(principal: Extract<Principal, { kind: "user" }>) {
   const e = env();
-  const clusters = config().clusters.filter((c) => canUse(c, principal));
+  const clusters = core().cfg.clusters.filter((c) => canUse(c, principal));
   return {
     appName: e.APP_NAME,
-    libraryUrl: e.AUTHENTIK_LIBRARY_URL,
+    libraryUrl: libraryUrl(),
     userName: principal.name,
     isAdmin: principal.roles.has("admin"),
     hasGpus: clusters.some(hasGpus),

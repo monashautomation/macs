@@ -278,7 +278,7 @@ export function SetupsAdmin() {
     >
       <p className="mb-2 text-sm text-muted-foreground">
         Offered on clusters that set <code>setups: true</code>. Each is a script run as root in the person's
-        new VM through the guest agent, so only Systems & Infra can see or change them.
+        new VM through the guest agent, so only the infrastructure team can see or change them.
       </p>
       {q.data?.length ? (
         <ul className="text-sm">

@@ -163,7 +163,7 @@ function Editor({
             <Field
               label="cloud-init vendor snippet (optional)"
               htmlFor="img-ci"
-              hint="Proxmox cicustom value, e.g. for NetBird enrolment."
+              hint="Proxmox cicustom value, e.g. a snippet that enrols the VM in your VPN."
             >
               <Input
                 id="img-ci"

@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import type * as clusters from "@/server/handlers/clusters";
 import type * as infra from "@/server/handlers/infra";
 import type * as manage from "@/server/handlers/manage";
 import type * as vms from "@/server/handlers/vms";
@@ -31,6 +32,9 @@ export type Connection = VmDetail["connections"][number];
 export type GpuCluster = Out<typeof vms.listGpus>[number];
 export type GpuDevice = GpuCluster["devices"][number];
 export type Approvals = Out<typeof infra.approvals>;
+export type AdminCluster = Out<typeof clusters.adminClusters>[number];
+export type ClusterProbe = Out<typeof clusters.testCluster>;
+export type Increase = Approvals["increases"][number];
 export type Overview = Out<typeof infra.overview>[number];
 export type AdminImages = Out<typeof infra.adminImages>;
 export type AdminImage = AdminImages["images"][number];
@@ -106,7 +110,10 @@ export function useClusterMetrics() {
     60_000,
   );
 }
-export const pendingCount = (a?: Approvals) => (a ? a.vms.length + a.services.length : 0);
+export const pendingCount = (a?: Approvals) =>
+  a ? a.vms.length + a.services.length + a.increases.length : 0;
+export const useAdminClusters = () => get<AdminCluster[]>(["admin-clusters"], "/admin/clusters", 15_000);
+export const useActiveIncreases = () => get<Increase[]>(["increases"], "/admin/increases", 30_000);
 
 /** A mutation that refreshes every live query when it settles and toasts failures. */
 export function useAct<TArgs = void, TOut = unknown>(

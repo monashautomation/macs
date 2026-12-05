@@ -75,7 +75,7 @@ export class Portal {
 
   static async create() {
     await db.$executeRawUnsafe(
-      'TRUNCATE "notifications","vm_shares","labs","setups","audit","jobs","backups","reservations","services","images","vms","profiles","identity_groups","accounts","sessions","users" CASCADE',
+      'TRUNCATE "quota_grants","clusters","notifications","vm_shares","labs","setups","audit","jobs","backups","reservations","services","images","vms","profiles","identity_groups","accounts","sessions","users" CASCADE',
     );
     const p = new Portal();
     setCoreForTests(p.core);

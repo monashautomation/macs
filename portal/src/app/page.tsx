@@ -6,7 +6,7 @@ import { headers } from "next/headers";
 import { SignInButton, SignOutButton } from "@/components/auth-buttons";
 import { Frame } from "@/components/macs/frame";
 import { MyVms } from "@/components/macs/my-vms";
-import { env } from "@/env";
+import { env, libraryUrl } from "@/env";
 import { getPrincipal } from "@/lib/authz";
 import { frameProps } from "@/lib/frame-props";
 
@@ -19,21 +19,21 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
 
   if (!principal || principal.kind !== "user") {
     return (
-      <AppShell appName={e.APP_NAME} libraryUrl={e.AUTHENTIK_LIBRARY_URL}>
+      <AppShell appName={e.APP_NAME} libraryUrl={libraryUrl()}>
         <SignInCard
           appName={e.APP_NAME}
-          description="Sign in with your Monash Automation account to deploy and manage your VMs and GPU time."
-          action={<SignInButton />}
+          description={`Sign in with your ${e.ORG_NAME ? `${e.ORG_NAME} ` : ""}account to deploy and manage your VMs and GPU time.`}
+          action={<SignInButton org={e.ORG_NAME} />}
         />
       </AppShell>
     );
   }
   if (!principal.roles.has("member")) {
     return (
-      <AppShell appName={e.APP_NAME} libraryUrl={e.AUTHENTIK_LIBRARY_URL} user={<SignOutButton />}>
+      <AppShell appName={e.APP_NAME} libraryUrl={libraryUrl()} user={<SignOutButton />}>
         <EmptyState
           title="No access yet"
-          description="Your account doesn't have access to this app. Ask Systems & Infra if you think it should."
+          description="Your account doesn't have access to this app. Ask the infrastructure team if you think it should."
         />
       </AppShell>
     );

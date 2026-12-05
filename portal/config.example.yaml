@@ -1,29 +1,35 @@
-# MACS cluster configuration. Copy to config.yaml and point MACS_CONFIG at it
-# (in production it is mounted from a ConfigMap; see deploy/).
+# Optional seed file for MACS. You do not need one: clusters are added and
+# edited in the app, under Infrastructure > Clusters, and nothing about a
+# particular site is built in.
 #
-# ${VAR} is replaced from the environment, so Proxmox token secrets stay in
-# OpenBao / .env and never in this file. Sign-in and the infrastructure team's
-# group are environment settings (AUTHENTIK_*, ADMIN_GROUPS), not set here.
+# What this file is for: clusters listed here are imported the FIRST time the
+# portal starts (handy for a scripted install, local development and tests).
+# After that the copy in the app is the one that counts; editing this file
+# changes nothing for clusters that already exist.
+#
+# It also documents every setting, with the same names the app stores.
+# ${VAR} is replaced from the environment. A secret written as ${VAR} keeps
+# being read from that variable; any other secret is stored encrypted.
 
 clusters:
   # --- Research: Ceph + GPUs, every request approved by an admin -------------
   - id: research
     name: Research cluster
     kind: research
-    description: 5 nodes on Ceph with RTX 4090s.
+    description: Five nodes on shared storage, with GPUs.
     endpoint: https://pve1.example.edu:8006
     token_id: macs@pve!portal
     token_secret: ${RESEARCH_PVE_TOKEN}
     verify_tls: true
-    allowed_groups: [automation-members] # Authentik groups allowed to request VMs here (empty = every member)
+    allowed_groups: [members] # Authentik groups allowed to request VMs here (empty = every member)
     approval: required
     storage: ceph-vm # where VM disks are created
     shared_storage: true # lets the portal spread VMs and migrate them to a free GPU
     bridge: vmbr1
     # vlan: 20
     vmid_range: [1000, 1999] # the portal only allocates IDs in this range
-    # VMs join NetBird under their name, so show <name>.<domain> in connection details.
-    # connect_domain: netbird.selfhosted
+    # If VMs are reachable by name on your VPN, so show <name>.<domain> in connection details.
+    # connect_domain: vpn.example.org
     backup_storage: pbs
     iso_storage: cephfs # ISOs here can be added to the image library
     network:
@@ -32,35 +38,35 @@ clusters:
       # isolate defaults to false: the portal does not firewall research VMs.                     # Proxmox storage id of the PBS datastore
     limits: { max_cores: 32, max_memory_mb: 131072, max_disk_gb: 500 } # per VM
     # `templates` only seeds the image library the first time the portal starts.
-    # After that Systems & Infra manage it in the app under Infrastructure > Image library.
+    # After that the infrastructure team manage it in the app under Infrastructure > Image library.
     templates:
-      - id: golden-jam
-        name: Ubuntu desktop (golden-jam)
+      - id: ubuntu-desktop
+        name: Ubuntu desktop (ubuntu-desktop)
         vmid: 9000
-        default_user: baker
-        description: Ubuntu with NVIDIA drivers, Sunshine, CUDA and ROS 2 baked in.
+        default_user: ubuntu
+        description: Ubuntu desktop with the GPU drivers installed.
         connect: [ssh, sunshine] # what the VM page offers besides the console
-        gpu_ready: true # NVIDIA drivers baked in: works with the 4090s as-is
-        tags: [desktop, cuda, ros2]
-        # Optional vendor-data snippet (e.g. NetBird enrolment); merged with the
+        gpu_ready: true # NVIDIA drivers baked in: works with the passthrough GPUs as-is
+        tags: [desktop, cuda]
+        # Optional vendor-data snippet (e.g. enrolling the VM in your VPN); merged with the
         # user + SSH key the portal sets. Must be on storage every node can read.
         # cicustom: vendor=cephfs:snippets/macs-vendor.yaml
       - { id: win11, name: Windows 11, vmid: 9001, os: windows, connect: [rdp, sunshine], gpu_ready: true }
     gpu:
       # Datacenter > Resource Mappings > PCI devices: one mapping containing the
-      # 4090 on every node. Without a mapping, set `pci:` per device and use
+      # GPU on every node. Without a mapping, set `pci:` per device and use
       # username/password (root@pam) instead of a token - Proxmox only lets root
       # attach raw PCI ids.
-      mapping: rtx4090
+      mapping: gpus
       hostpci_opts: pcie=1
       max_reservation_hours: 72
       max_advance_days: 30
       devices:
-        - { id: gpu-1, node: pve1, model: RTX 4090 }
-        - { id: gpu-2, node: pve2, model: RTX 4090 }
-        - { id: gpu-3, node: pve3, model: RTX 4090 }
-        - { id: gpu-4, node: pve4, model: RTX 4090 }
-        - { id: gpu-5, node: pve5, model: RTX 4090 }
+        - { id: gpu-1, node: pve1, model: GPU model }
+        - { id: gpu-2, node: pve2, model: GPU model }
+        - { id: gpu-3, node: pve3, model: GPU model }
+        - { id: gpu-4, node: pve4, model: GPU model }
+        - { id: gpu-5, node: pve5, model: GPU model }
 
   # --- Homelab: self-service within a per-student quota ----------------------
   - id: homelab
@@ -88,11 +94,11 @@ clusters:
     # default_image: ubuntu                # image setups install on; default: first Ubuntu/Debian template
     network:
       label: Homelab network
-      description: VMs are isolated from each other. Reach yours over NetBird, and publish ports to share a service.
+      description: VMs are isolated from each other. Reach yours over the VPN, and publish ports to share a service.
       # Turn on each VM's Proxmox firewall with inbound dropped by default, so
       # homelab VMs cannot reach each other. Requires Datacenter > Firewall enabled.
       isolate: true
-      # The owner's way in, and where from (your NetBird range or routing peer).
+      # The owner's way in, and where from (your VPN range, say).
       access_ports: [22, 3389]
       access_sources: [100.64.0.0/10]
       # Users may publish further ports as "public services", reachable from:

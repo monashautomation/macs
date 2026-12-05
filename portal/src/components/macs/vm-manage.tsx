@@ -358,7 +358,7 @@ function SizePanel({ vm, run }: { vm: Detail; run: Run }) {
         </>
       ) : (
         <p className="text-sm text-muted-foreground">
-          This VM's size was set when the request was approved. Ask Systems & Infra if it needs more.
+          This VM's size was set when the request was approved. Ask the infrastructure team if it needs more.
         </p>
       )}
     </SectionCard>

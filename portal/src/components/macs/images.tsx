@@ -402,7 +402,7 @@ export function Images() {
       {!setups.length && !systems.length && !installers.length ? (
         <EmptyState
           title="Nothing here yet"
-          description="Ask Systems & Infra to add images or setups for this cluster."
+          description="Ask the infrastructure team to add images or setups for this cluster."
         />
       ) : null}
     </>

@@ -3,8 +3,8 @@
 The deployment is defined in two places:
 
 - **central-platform-argocd `apps/macs/`**: the Argo CD Application, the Helm
-  values (image, env, ingress) and the cluster file (`config.yaml`, in the
-  values' ConfigMap). Merging there is the deploy.
+  values (image, env, ingress). Merging there is the deploy. It holds no
+  cluster settings: clusters are added in the app once it is running.
 - **this repo, `portal/deploy/extra/`**: the ExternalSecret, the Postgres
   StatefulSet and nightly dump, and the NetworkPolicies. The platform pins a
   commit of this repo, so a push here deploys nothing until that pin moves.
@@ -45,13 +45,12 @@ Systems & Infra member.
    PCI ids). Turn the **datacenter firewall on** on the homelab cluster
    (isolation depends on it) after checking its rules allow what must keep
    working. Templates need `qemu-guest-agent` and cloud-init.
-5. **Cluster file (S&I).** Replace every `CONFIRM` value in the `config.yaml`
-   block of `apps/macs/values.yaml`: API endpoints, token ids, storages,
-   bridge/VLAN, VMID ranges, template VMIDs, GPU nodes and mapping name,
-   NetBird address ranges. `portal/config.example.yaml` documents every key.
+5. **Clusters are added after the first deploy**, in the app (see "First
+   run"). Have ready for each: the API address as the pods reach it, the token
+   id and secret from step 4, the storage and bridge names, a free VMID range,
+   and for GPUs the node of each card and the PCI mapping name.
 6. **OpenBao (S&I).** The same shape as every other app (platform
    `docs/MIGRATION.md`, "Moving an app's secrets into OpenBao"), in the OpenBao UI:
-
    1. **Secrets engine:** enable a KV **version 2** engine at path `macs`.
    2. **Policy** `macs-policy`:
 
@@ -103,10 +102,13 @@ Systems & Infra member.
 
 ## First run
 
-- Sign in as a Systems & Infra member and open Infrastructure → Overview: each
-  cluster should show its nodes. "Cluster unreachable" there is step 4, 5 or 9.
-- Infrastructure → Image library: templates from the cluster file are seeded
-  on first start; add ISOs there.
+- Sign in as a Systems & Infra member, open Infrastructure → Clusters → Add
+  cluster, fill in the connection and press **Test connection** before saving.
+  Set self-service or approval, limits and network rules there too. Then
+  Infrastructure → Overview: each cluster should show its nodes. "Cluster
+  unreachable" there is step 4 or 9.
+- Infrastructure → Image library: add the templates and ISOs found on each
+  cluster. A new cluster offers nothing until it has at least one image.
 - Infrastructure → Virtual machines → adopt: bring existing VMs under the
   portal instead of recreating them.
 - Infrastructure → Network → Re-apply after any change to network sources.
@@ -126,5 +128,8 @@ Systems & Infra member.
   database: it protects against mistakes, not against losing the storage.
 - **Rollback** is reverting the image-bump commit in central-platform-argocd.
   A rollback across a migration needs the database restored too.
-- **Changing clusters or limits** is a PR to the `config.yaml` block in
-  `apps/macs/values.yaml`; the pod restarts to pick it up.
+- **Adding or changing clusters, limits and approval rules** is done in the
+  app (Infrastructure → Clusters) and applies immediately; no PR or restart.
+- **Cluster token secrets** typed into the app are encrypted with a key derived
+  from `BETTER_AUTH_SECRET`. If that secret changes, each cluster shows "out of
+  service" until its token is entered again.

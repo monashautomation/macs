@@ -312,7 +312,7 @@ function ServicesPanel({ vm, approval, max }: { vm: Detail; approval: boolean; m
     >
       <p className="text-sm text-muted-foreground">
         This VM is isolated: other VMs cannot connect to it, and only you can reach its login port. Publish a
-        port to make a service on it reachable over NetBird.
+        port to make a service on it reachable.
       </p>
       {vm.services.length > 0 ? (
         <ul className="mt-3 text-sm">
@@ -365,7 +365,7 @@ function ServicesPanel({ vm, approval, max }: { vm: Detail; approval: boolean; m
             <DialogTitle>Publish a port</DialogTitle>
             <DialogDescription>
               {approval
-                ? "Systems & Infra approve each service before the port is opened."
+                ? "The infrastructure team approves each service before the port is opened."
                 : "The port is opened straight away and listed on the Services page."}
             </DialogDescription>
           </DialogHeader>
@@ -518,7 +518,7 @@ export function VmDetail({ id }: { id: string }) {
       </div>
 
       {vm.status === "pending" ? (
-        <Note tone="warning">Waiting for Systems & Infra to approve this request.</Note>
+        <Note tone="warning">Waiting for the infrastructure team to approve this request.</Note>
       ) : null}
       {vm.status === "rejected" ? (
         <Note>Request rejected{vm.reviewNote ? `: ${vm.reviewNote}` : ""}</Note>
@@ -709,7 +709,9 @@ export function VmDetail({ id }: { id: string }) {
                 <p className="text-sm text-muted-foreground">This VM is not approved for GPU use.</p>
               ) : null}
               {vm.gpuAccess === "requested" ? (
-                <p className="text-sm text-warning">GPU access requested — waiting for Systems & Infra.</p>
+                <p className="text-sm text-warning">
+                  GPU access requested — waiting for the infrastructure team.
+                </p>
               ) : null}
               {vm.gpuAccess === "approved" ? (
                 vm.reservations.length ? (
@@ -892,7 +894,7 @@ export function VmDetail({ id }: { id: string }) {
             <DialogTitle>{dialog === "gpu" ? "Request GPU access" : "Back up now"}</DialogTitle>
             <DialogDescription>
               {dialog === "gpu"
-                ? "Systems & Infra review GPU requests."
+                ? "The infrastructure team reviews GPU requests."
                 : "The VM keeps running during the backup."}
             </DialogDescription>
           </DialogHeader>

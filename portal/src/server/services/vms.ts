@@ -34,7 +34,8 @@ export async function usage(userId: string, clusterId: string) {
 }
 
 export function quotaError(
-  cluster: ClusterConfig,
+  /** The cluster's name and the quota that applies to this person (see limitsFor). */
+  cluster: { name: string; quota: ClusterConfig["quota"] },
   used: Awaited<ReturnType<typeof usage>>,
   want: { cores: number; memoryMb: number; diskGb: number },
   /** How many VMs `want` adds up (0 when resizing an existing one). */
