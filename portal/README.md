@@ -156,7 +156,7 @@ touches their existing VMs. Administrators are not limited.
 ### Authentik
 
 OAuth2/OpenID provider + application. Redirect URI
-`<APP_URL>/api/auth/oauth2/callback/authentik`; scopes `openid profile email` plus the
+`<APP_URL>/api/auth/callback/authentik`; scopes `openid profile email` plus the
 `groups` scope mapping.
 
 ### Proxmox

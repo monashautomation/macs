@@ -27,7 +27,7 @@ Systems & Infra member.
    the workflow run into `values.yaml` by hand.
 3. **Authentik (S&I).** Create an OAuth2/OpenID provider and application with
    slug `macs`: confidential client, redirect URI
-   `https://macs.monashautomation.com/api/auth/oauth2/callback/authentik`,
+   `https://macs.monashautomation.com/api/auth/callback/authentik`,
    scopes `openid profile email` plus a `groups` scope mapping that puts the
    user's group names in a `groups` claim. Bind the application to the groups
    allowed in. Check `ADMIN_GROUPS` and each cluster's `allowed_groups` in the
