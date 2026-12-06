@@ -91,6 +91,9 @@ jobs:
         uses: sigstore/cosign-installer@v3
       - if: github.event_name != 'pull_request'
         run: cosign sign --yes "${{ steps.meta.outputs.image }}@${{ steps.push.outputs.digest }}"
+      # The digest, readable from the run's annotations (the package is private).
+      - if: github.event_name != 'pull_request'
+        run: echo "::notice title=image::${{ steps.meta.outputs.tag }}@${{ steps.push.outputs.digest }}"
 
   # Open the image-bump pull request in central-platform-argocd. Merging that
   # PR is the deploy. Skipped until this repository has the platform deploy
