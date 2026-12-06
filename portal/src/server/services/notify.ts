@@ -1,13 +1,13 @@
-import { env } from "@/env";
 import { AUTHENTIK } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { absoluteUrl } from "@/lib/url";
+import { siteSettings } from "./settings";
 
 /**
  * Notifications: a row per person per event, shown under the bell in the app.
  *
- * When NOTIFY_WEBHOOK_URL is set each one is also POSTed there as JSON, so
+ * When a webhook is set (Infrastructure > Settings) each one is also POSTed there as JSON, so
  * another service (the Discord bot) can pass it on. The payload identifies the
  * person by their Authentik `sub`, never by email:
  *
@@ -46,8 +46,8 @@ export async function notifyVm(vmId: string, n: Omit<Notice, "link">, opts: { sh
 }
 
 async function deliver(id: string): Promise<boolean> {
-  const e = env();
-  if (!e.NOTIFY_WEBHOOK_URL) return false;
+  const { notifyUrl, notifyToken } = await siteSettings();
+  if (!notifyUrl) return false;
   try {
     const n = await db.notification.findUnique({ where: { id }, include: { user: true } });
     if (!n || n.deliveredAt) return true;
@@ -55,11 +55,11 @@ async function deliver(id: string): Promise<boolean> {
       where: { userId: n.userId, providerId: AUTHENTIK },
       select: { accountId: true },
     });
-    const res = await fetch(e.NOTIFY_WEBHOOK_URL, {
+    const res = await fetch(notifyUrl, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        ...(e.NOTIFY_WEBHOOK_TOKEN ? { Authorization: `Bearer ${e.NOTIFY_WEBHOOK_TOKEN}` } : {}),
+        ...(notifyToken ? { Authorization: `Bearer ${notifyToken}` } : {}),
       },
       body: JSON.stringify({
         id: n.id,
@@ -83,7 +83,7 @@ async function deliver(id: string): Promise<boolean> {
 
 /** Retry what the webhook has not accepted yet (called from the scheduler). */
 export async function deliverPending(): Promise<void> {
-  if (!env().NOTIFY_WEBHOOK_URL) return;
+  if (!(await siteSettings()).notifyUrl) return;
   const rows = await db.notification.findMany({
     where: { deliveredAt: null, createdAt: { gt: new Date(Date.now() - 86_400_000) } },
     orderBy: { createdAt: "asc" },

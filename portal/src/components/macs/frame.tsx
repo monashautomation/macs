@@ -31,6 +31,7 @@ const INFRA: [string, string][] = [
   ["/infra/people", "People"],
   ["/infra/activity", "Activity"],
   ["/infra/audit", "Audit log"],
+  ["/infra/settings", "Settings"],
 ];
 
 /**

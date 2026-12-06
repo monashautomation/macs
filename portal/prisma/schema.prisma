@@ -419,3 +419,15 @@ model QuotaGrant {
   @@index([status])
   @@map("quota_grants")
 }
+
+/// Settings the infrastructure team change in the app (Infrastructure > Settings)
+/// instead of in deployment files. One row per group of settings; a secret
+/// that belongs to it is stored encrypted, apart from the values.
+model Setting {
+  key       String   @id
+  value     Json
+  secretEnc String   @default("")
+  updatedAt DateTime @updatedAt
+
+  @@map("settings")
+}

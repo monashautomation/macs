@@ -113,7 +113,11 @@ need a token for it.
 
 ## Configuration
 
-Nothing about a particular site is built in. Three places hold settings:
+Nothing about a particular site is built in, and day-to-day configuration is
+done by administrators in the app, not by editing files. What stays in the
+deployment is only what the app needs before anyone can sign in: the database,
+the sign-in provider, the app's own address, and `ADMIN_GROUPS` (always
+administrators, so a mistake in the app cannot lock everyone out).
 
 - **Environment** (`src/env.ts`, `.env.example`): where the app runs and how
   people sign in (`APP_URL`, `DATABASE_URL`, `AUTHENTIK_*`, `ADMIN_GROUPS`,
@@ -126,6 +130,11 @@ Nothing about a particular site is built in. Three places hold settings:
   deploy. The API token secret is stored encrypted (AES-256-GCM, key derived
   from `BETTER_AUTH_SECRET`) or read from an environment variable you name; no
   API returns it either way.
+- **Site settings, in the app** (Infrastructure → Settings): the organisation's
+  name, which groups may use the portal, extra administrator groups, and the
+  notification webhook (its token stored encrypted and never shown again).
+  Until someone saves them, they start from `ORG_NAME`, `MEMBER_GROUPS` and
+  `NOTIFY_WEBHOOK_*` in the environment.
 - **An optional seed file** (`MACS_CONFIG`, see `config.example.yaml`): clusters
   in it are imported the first time the portal starts, which is how local
   development and the tests get theirs. After that the app's copy is the one

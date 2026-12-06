@@ -128,6 +128,11 @@ Systems & Infra member.
   database: it protects against mistakes, not against losing the storage.
 - **Rollback** is reverting the image-bump commit in central-platform-argocd.
   A rollback across a migration needs the database restored too.
+- **Who may use the portal, extra administrator groups, the organisation name
+  and the notification webhook** are changed under Infrastructure → Settings.
+  The values in `apps/macs/values.yaml` (`MEMBER_GROUPS`, `ORG_NAME`) are only
+  the starting point until someone saves that page. `ADMIN_GROUPS` there is
+  permanent: those groups are always administrators.
 - **Adding or changing clusters, limits and approval rules** is done in the
   app (Infrastructure → Clusters) and applies immediately; no PR or restart.
 - **Cluster token secrets** typed into the app are encrypted with a key derived

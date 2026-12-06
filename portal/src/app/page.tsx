@@ -9,11 +9,13 @@ import { MyVms } from "@/components/macs/my-vms";
 import { env, libraryUrl } from "@/env";
 import { getPrincipal } from "@/lib/authz";
 import { frameProps } from "@/lib/frame-props";
+import { siteSettings } from "@/server/services/settings";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
   const e = env();
+  const { orgName } = await siteSettings();
   const principal = await getPrincipal(await headers());
   const { denied } = await searchParams;
 
@@ -22,8 +24,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
       <AppShell appName={e.APP_NAME} libraryUrl={libraryUrl()}>
         <SignInCard
           appName={e.APP_NAME}
-          description={`Sign in with your ${e.ORG_NAME ? `${e.ORG_NAME} ` : ""}account to deploy and manage your VMs and GPU time.`}
-          action={<SignInButton org={e.ORG_NAME} />}
+          description={`Sign in with your ${orgName ? `${orgName} ` : ""}account to deploy and manage your VMs and GPU time.`}
+          action={<SignInButton org={orgName} />}
         />
       </AppShell>
     );

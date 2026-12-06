@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import type * as clusters from "@/server/handlers/clusters";
 import type * as infra from "@/server/handlers/infra";
 import type * as manage from "@/server/handlers/manage";
+import type * as settings from "@/server/handlers/settings";
 import type * as vms from "@/server/handlers/vms";
 
 /** Browser-side API access. Types come straight from the server handlers. */
@@ -112,6 +113,8 @@ export function useClusterMetrics() {
 }
 export const pendingCount = (a?: Approvals) =>
   a ? a.vms.length + a.services.length + a.increases.length : 0;
+export type AdminSettings = Out<typeof settings.getSettings>;
+export const useAdminSettings = () => get<AdminSettings>(["admin-settings"], "/admin/settings", false);
 export const useAdminClusters = () => get<AdminCluster[]>(["admin-clusters"], "/admin/clusters", 15_000);
 export const useActiveIncreases = () => get<Increase[]>(["increases"], "/admin/increases", 30_000);
 

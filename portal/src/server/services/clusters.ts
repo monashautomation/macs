@@ -58,9 +58,11 @@ export function toConfig(row: ClusterRow): ClusterConfig {
 }
 
 export function makeDriver(cfg: ClusterConfig): ProxmoxDriver {
-  return cfg.driver === "mock"
-    ? new MockProxmox(cfg, { delayMs: 600, demo: true, stateFile: `.mock-state-${cfg.id}.json` })
-    : new ProxmoxClient(cfg);
+  if (cfg.driver !== "mock") return new ProxmoxClient(cfg);
+  // A simulated cluster remembers its pretend VMs across restarts in development; tests start clean.
+  return env().NODE_ENV === "test"
+    ? new MockProxmox(cfg)
+    : new MockProxmox(cfg, { delayMs: 600, demo: true, stateFile: `.mock-state-${cfg.id}.json` });
 }
 
 /** First start: bring in clusters from the optional seed file. Rows that exist are never touched. */

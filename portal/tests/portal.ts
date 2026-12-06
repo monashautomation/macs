@@ -9,6 +9,7 @@ import { HttpError, type Who } from "@/server/http";
 import { MockProxmox } from "@/server/proxmox/mock";
 import { seedImages } from "@/server/services/images";
 import { tick } from "@/server/services/schedule";
+import { forgetSettings } from "@/server/services/settings";
 import { seedSetups } from "@/server/services/setups";
 
 export const hasDb = !!process.env.TEST_DATABASE_URL;
@@ -75,8 +76,9 @@ export class Portal {
 
   static async create() {
     await db.$executeRawUnsafe(
-      'TRUNCATE "quota_grants","clusters","notifications","vm_shares","labs","setups","audit","jobs","backups","reservations","services","images","vms","profiles","identity_groups","accounts","sessions","users" CASCADE',
+      'TRUNCATE "settings","quota_grants","clusters","notifications","vm_shares","labs","setups","audit","jobs","backups","reservations","services","images","vms","profiles","identity_groups","accounts","sessions","users" CASCADE',
     );
+    forgetSettings();
     const p = new Portal();
     setCoreForTests(p.core);
     await seedImages(p.cfg);

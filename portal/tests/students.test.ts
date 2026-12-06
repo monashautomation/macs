@@ -9,6 +9,7 @@ import * as m from "@/server/handlers/manage";
 import * as h from "@/server/handlers/vms";
 import { idlePass, localClock } from "@/server/services/housekeeping";
 import { labSecret } from "@/server/services/labs";
+import { forgetSettings } from "@/server/services/settings";
 import { expectHttp, hasDb, KEY, NEIGHBOUR, NETBIRD, Portal } from "./portal";
 
 describe.skipIf(!hasDb)("student tools", () => {
@@ -406,6 +407,7 @@ describe.skipIf(!hasDb)("student tools", () => {
     process.env.NOTIFY_WEBHOOK_URL = "http://bot.test/hooks/macs";
     process.env.NOTIFY_WEBHOOK_TOKEN = "t0ken";
     resetEnvForTests();
+    forgetSettings();
     try {
       const vm = await h.createVm(alice, {
         clusterId: "research",
@@ -454,6 +456,8 @@ describe.skipIf(!hasDb)("student tools", () => {
       delete process.env.NOTIFY_WEBHOOK_URL;
       delete process.env.NOTIFY_WEBHOOK_TOKEN;
       resetEnvForTests();
+      forgetSettings();
+      forgetSettings();
     }
   });
 });

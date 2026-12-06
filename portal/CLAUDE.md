@@ -39,6 +39,7 @@ node scripts/mock-authentik.mjs   # dev-only sign-in; with MACS_CONFIG=./config.
 - Firewall rules the portal owns are marked `macs:`; never touch others.
 - Cluster settings keys are snake_case (`clusterSchema` in `src/server/config.ts`); everything else is camelCase.
 - Nothing site-specific in code: no cluster names, addresses, group names, VPN or team names. Clusters live in the database and are managed in the app (`services/clusters.ts`); wording stays generic ("the infrastructure team"); an organisation's own names come from settings (`ORG_NAME`, a cluster's network description).
+- Configuration an administrator may want to change belongs in the app (clusters; `services/settings.ts` for site settings), not in env vars or files. Only what is needed before anyone can sign in stays in the deployment (database, sign-in provider, `APP_URL`, `ADMIN_GROUPS`). Roles are resolved with `rolesFor(groups)`, never from `env()` directly.
 - A cluster's API secret is stored only encrypted (`secretbox.ts`) or as the name of an environment variable. No API response, log or audit entry may contain it; admin output goes through `adminClusters`, which never includes it.
 - Limits and quotas are always read through `limitsFor(cluster, userId)`, which applies a person's approved increase; never read `cluster.limits` or `cluster.quota` directly when checking a request.
 - Setup scripts run as root in members' VMs: only admin routes may read or write `Setup.script`, and member-facing output must never include it.

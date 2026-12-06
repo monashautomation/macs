@@ -13,6 +13,7 @@ import { attachGpu, detachGpu, gpuState } from "@/server/services/gpus";
 import { adminImageOut, getImage } from "@/server/services/images";
 import { applyNetworkPolicy } from "@/server/services/network";
 import { notifyVm } from "@/server/services/notify";
+import { siteSettings } from "@/server/services/settings";
 import { SetupPort, setupOut } from "@/server/services/setups";
 import { provision, VM_LIVE } from "@/server/services/vms";
 import { busyVmIds, liveViews, serviceOut, vmOut } from "@/server/views";
@@ -695,6 +696,7 @@ export async function people() {
       })
     ).map((g) => [g.ownerId, g]),
   );
+  const site = await siteSettings();
   return users.map((u) => {
     const sub = u.accounts.find((a) => a.providerId === "authentik")?.accountId;
     const g = (sub && groups.get(sub)) || [];
@@ -703,7 +705,7 @@ export async function people() {
       ...toPublicUser(u),
       email: u.email,
       groups: g,
-      isAdmin: rolesForGroups(g, e.ADMIN_GROUPS, e.MEMBER_GROUPS).has("admin"),
+      isAdmin: rolesForGroups(g, site.allAdminGroups, site.memberGroups).has("admin"),
       lastSignInAt: u.sessions[0]?.createdAt.toISOString() ?? null,
       vms: n?._count ?? 0,
       cores: n?._sum.cores ?? 0,

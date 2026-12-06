@@ -3,7 +3,8 @@ import { env } from "@/env";
 import { AUTHENTIK, getAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { logger } from "@/lib/logger";
-import { matchServiceKey, type Role, rolesForGroups } from "@/lib/roles";
+import { matchServiceKey, type Role } from "@/lib/roles";
+import { rolesFor } from "@/server/services/settings";
 
 /**
  * Who is calling. Every route and page resolves this and checks it on the
@@ -31,7 +32,9 @@ export async function getPrincipal(headers: Headers): Promise<Principal | null> 
     name: session.user.name,
     email: session.user.email,
     groups,
-    roles: rolesForGroups(groups, e.ADMIN_GROUPS, e.MEMBER_GROUPS),
+    // Which groups may use or administer the app is a setting (Infrastructure > Settings);
+    // ADMIN_GROUPS from the deployment are always administrators.
+    roles: await rolesFor(groups),
   };
 }
 

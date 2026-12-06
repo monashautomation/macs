@@ -379,6 +379,25 @@ export const HELP = {
     title: "Higher limits",
     body: "Requests from people who need more than a cluster's limits. Approving raises the limits for that person on that cluster only. You can change the numbers before approving, and take raised limits back later; their VMs are never touched.",
   },
+  settingsAccess: {
+    title: "Who can use it",
+    body: "Access is decided by the groups your identity provider reports at sign-in, so changes here reach each person the next time they sign in.",
+    terms: [
+      ["Use the portal", "members of these groups can sign in and see the clusters they are allowed on."],
+      [
+        "Administrators",
+        "get the Infrastructure workspace: clusters, approvals, every VM and these settings.",
+      ],
+      [
+        "Always administrators",
+        "set where the portal is installed, not here, so a mistake on this page cannot lock everyone out.",
+      ],
+    ],
+  },
+  settingsNotify: {
+    title: "Notifications",
+    body: "People always see their notifications under the bell. A webhook lets another system, such as a chat bot, pass them on. It identifies each person by their sign-in id, never by email, and anything it does not accept is retried for a day.",
+  },
 } as const satisfies Record<string, Topic>;
 
 export type HelpTopic = keyof typeof HELP;
