@@ -21,6 +21,7 @@ export type Lab = Out<typeof manage.listLabs>[number];
 export type LabCreated = Out<typeof manage.createLab>;
 export type Snapshots = Out<typeof manage.listSnapshots>;
 export type Notifications = Out<typeof manage.listNotifications>;
+export type MyRequest = Out<typeof manage.myRequests>[number];
 export type PublicPerson = Out<typeof manage.findPeople>[number];
 export type Login = { user: string; password: string };
 export type AdminSetup = Out<typeof infra.adminSetups>[number];
@@ -84,6 +85,7 @@ export const useVm = (id: string) => get<VmDetail>(["vm", id], `/vms/${id}`);
 export const useSnapshots = (id: string, enabled: boolean) =>
   get<Snapshots>(["snapshots", id], `/vms/${id}/snapshots`, 15_000, enabled);
 export const useLabs = () => get<Lab[]>(["labs"], "/labs", 30_000);
+export const useMyRequests = () => get<MyRequest[]>(["my-requests"], "/requests", 15_000);
 export const useNotifications = () => get<Notifications>(["notifications"], "/notifications", 30_000);
 export const usePeople = (q: string) =>
   get<PublicPerson[]>(["people", q], `/people?q=${encodeURIComponent(q)}`, false, q.trim().length >= 2);

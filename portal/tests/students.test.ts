@@ -4,6 +4,7 @@ import WebSocket from "ws";
 import { resetEnvForTests } from "@/env";
 import { db } from "@/lib/db";
 import { startConsoleServer } from "@/server/console-server";
+import * as cl from "@/server/handlers/clusters";
 import * as infra from "@/server/handlers/infra";
 import * as m from "@/server/handlers/manage";
 import * as h from "@/server/handlers/vms";
@@ -389,6 +390,37 @@ describe.skipIf(!hasDb)("student tools", () => {
     await p.run(m.deleteLab(sam, lab.id));
     expect(await m.listLabs(sam)).toEqual([]);
     expect(p.homelab.guests.has(a!.vmid!)).toBe(false);
+  });
+
+  it("lists what is waiting on a decision, to its owner only", async () => {
+    const alice = p.who("alice");
+    const sam = p.who("sam");
+    expect(await m.myRequests(alice)).toEqual([]);
+    const base = { imageSlug: "jam", cores: 2, memoryMb: 2048, diskGb: 20, sshPublicKey: KEY };
+    const waiting = await p.run(
+      h.createVm(alice, {
+        ...base,
+        clusterId: "research",
+        name: "sim",
+        wantsGpu: true,
+        justification: "training",
+      }),
+    );
+    const box = await p.makeVm("alice", "research", "box", false);
+    await h.requestGpuAccess(alice, box.id, { justification: "now I need it" });
+    await cl.requestIncrease(sam, { clusterId: "homelab", maxVms: 9, justification: "course" });
+
+    const mine = await m.myRequests(alice);
+    expect(mine.map((r) => [r.kind, r.link])).toEqual([
+      ["vm", `/vms/${waiting.id}`],
+      ["gpu", `/vms/${box.id}`],
+    ]);
+    expect(mine[0]?.detail).toMatch(/with GPU access/);
+    expect((await m.myRequests(sam)).map((r) => r.kind)).toEqual(["limits"]);
+    expect(await m.myRequests(p.who("bob"))).toEqual([]);
+
+    await p.run(infra.reviewVm(p.who("admin"), waiting.id, { approve: true, grantGpu: true, note: "" }));
+    expect((await m.myRequests(alice)).map((r) => r.kind)).toEqual(["gpu"]);
   });
 
   it("notifies people in the app and through the webhook, retrying until it is accepted", async () => {

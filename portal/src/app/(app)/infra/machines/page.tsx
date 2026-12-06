@@ -1,5 +1,10 @@
-import { InfraMachines } from "@/components/macs/infra/machines";
+import { InfraMachines, MachineTabs } from "@/components/macs/infra/machines";
 
 export default function Page() {
-  return <InfraMachines />;
+  return (
+    <>
+      <MachineTabs />
+      <InfraMachines />
+    </>
+  );
 }

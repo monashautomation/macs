@@ -76,7 +76,7 @@ export const HELP = {
   },
   login: {
     title: "Your login",
-    body: "The user name and a generated password for the terminal, the console and sudo. It is shown once and the portal does not keep it. Lost it? Reset it under Settings.",
+    body: "The user name and a generated password for the terminal, the console and sudo. It is shown once and the portal does not keep it. Lost it? Reset it under Access & settings.",
   },
   details: {
     title: "Details",
@@ -231,6 +231,10 @@ export const HELP = {
       ["Publish a service", "opens one port on the VM's firewall to the addresses the cluster allows."],
     ],
   },
+  myRequests: {
+    title: "My requests",
+    body: "Everything of yours that is waiting for the infrastructure team to decide: new VMs on clusters that need approval, GPU access, services you asked to publish and higher limits. You get a notification when each one is decided.",
+  },
   allVms: {
     title: "All virtual machines",
     body: "Every VM the portal manages, whoever owns it. Open one to act on it as an admin: you can do everything its owner can, and each action is recorded in the audit log.",
@@ -270,7 +274,7 @@ export const HELP = {
   },
   networkPolicy: {
     title: "Network policy",
-    body: "How this cluster's VMs sit on the network, from its config file.",
+    body: "How this cluster's VMs sit on the network. Change it by editing the cluster.",
     terms: [
       [
         "Isolated",
@@ -299,12 +303,12 @@ export const HELP = {
     ],
   },
   activityLog: {
-    title: "Activity",
+    title: "Operations",
     body: "Jobs the portal ran on the clusters: creating, starting, backing up, moving GPUs and so on, each with its log. Look here when something failed.",
   },
   auditLog: {
-    title: "Audit log",
-    body: "A record of who asked for what and when, including things that are not jobs: approvals, sharing, password resets, console sessions. Secrets are never written here.",
+    title: "Changes",
+    body: "The audit log: a record of who asked for what and when, including things that are not jobs: approvals, sharing, password resets, console sessions. Secrets are never written here.",
   },
   clusterLoad: {
     title: "Cluster load",

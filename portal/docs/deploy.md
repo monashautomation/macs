@@ -107,7 +107,7 @@ Systems & Infra member.
   Set self-service or approval, limits and network rules there too. Then
   Infrastructure → Overview: each cluster should show its nodes. "Cluster
   unreachable" there is step 4 or 9.
-- Infrastructure → Image library: add the templates and ISOs found on each
+- Infrastructure → Library: add the templates and ISOs found on each
   cluster. A new cluster offers nothing until it has at least one image.
 - Infrastructure → Virtual machines → adopt: bring existing VMs under the
   portal instead of recreating them.

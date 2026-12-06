@@ -5,7 +5,7 @@ import { Badge } from "@monashautomation/ui/badge";
 import { SectionNav } from "@monashautomation/ui/section-nav";
 import { Cpu, Disc3, Globe, Server, Wrench } from "lucide-react";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { type ReactNode, useSyncExternalStore } from "react";
 import { SignOutButton } from "@/components/auth-buttons";
 import { pendingCount, useApprovals } from "@/lib/client";
 import { NotificationBell } from "./notifications";
@@ -24,15 +24,24 @@ const INFRA: [string, string][] = [
   ["/infra", "Overview"],
   ["/infra/approvals", "Approvals"],
   ["/infra/clusters", "Clusters"],
-  ["/infra/machines", "Virtual machines"],
-  ["/infra/gpus", "GPUs"],
-  ["/infra/images", "Image library"],
-  ["/infra/network", "Network & services"],
+  ["/infra/machines", "Machines"],
+  ["/infra/library", "Library"],
   ["/infra/people", "People"],
-  ["/infra/activity", "Activity"],
-  ["/infra/audit", "Audit log"],
   ["/infra/settings", "Settings"],
 ];
+
+const WIDE = "(min-width: 768px)";
+/** True where the header nav shows (the phone bottom bar has room for short labels only). */
+const useWide = () =>
+  useSyncExternalStore(
+    (changed) => {
+      const m = window.matchMedia(WIDE);
+      m.addEventListener("change", changed);
+      return () => m.removeEventListener("change", changed);
+    },
+    () => window.matchMedia(WIDE).matches,
+    () => true,
+  );
 
 /**
  * The MA AppShell for every signed-in page. Members get their workspace nav;
@@ -49,11 +58,14 @@ export function Frame({
   children,
 }: FrameProps) {
   const path = usePathname();
+  const wide = useWide();
   const inInfra = path === "/infra" || path.startsWith("/infra/");
   const approvals = useApprovals(isAdmin);
   const waiting = pendingCount(approvals.data);
   const at = (href: string) =>
-    href === "/" ? path === "/" || path.startsWith("/vms") || path === "/new" : path.startsWith(href);
+    href === "/"
+      ? path === "/" || path.startsWith("/vms")
+      : path.startsWith(href) || (href === "/images" && path === "/new");
   const nav = [
     {
       label: "My VMs",
@@ -83,7 +95,7 @@ export function Frame({
     ...(isAdmin
       ? [
           {
-            label: "Infra",
+            label: wide ? "Infrastructure" : "Infra",
             href: "/infra",
             icon: <Wrench className="size-4" aria-hidden />,
             active: inInfra,
@@ -112,7 +124,11 @@ export function Frame({
           items={INFRA.map(([href, label]) => ({
             href,
             label,
-            active: href === "/infra" ? path === "/infra" : path.startsWith(href),
+            // The activity log is reached from the overview.
+            active:
+              href === "/infra"
+                ? path === "/infra" || path.startsWith("/infra/activity")
+                : path.startsWith(href),
             badge:
               href === "/infra/approvals" && waiting > 0 ? (
                 <Badge variant="warning">{waiting}</Badge>

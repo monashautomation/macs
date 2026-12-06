@@ -4,10 +4,12 @@ import { PageHeader } from "@monashautomation/ui/page-header";
 import { SectionCard } from "@monashautomation/ui/section-card";
 import { StatusBadge } from "@monashautomation/ui/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@monashautomation/ui/table";
+import { Tabs, TabsList, TabsTrigger } from "@monashautomation/ui/tabs";
 import { useQuery } from "@tanstack/react-query";
+import { useRouter, useSearchParams } from "next/navigation";
 import { type AuditRow, api, type Job, type Person } from "@/lib/client";
 import { BarList } from "../charts";
-import { fmtDateTime, fmtGB, JobRow, Muted } from "../common";
+import { fmtDateTime, fmtGB, JobRow, Muted, Note } from "../common";
 import { HelpTip } from "../help";
 
 export function InfraPeople() {
@@ -77,71 +79,88 @@ export function InfraPeople() {
   );
 }
 
-export function InfraActivity() {
+function Operations() {
   const q = useQuery({
     queryKey: ["jobs", "all"],
     queryFn: () => api<Job[]>("/jobs?scope=all&limit=100"),
     refetchInterval: 5000,
   });
-  return (
-    <>
-      <PageHeader
-        title="Activity"
-        description={
-          <>
-            Operations the portal has run on the clusters, newest first.{" "}
-            <HelpTip topic="activityLog" label="activity" />
-          </>
-        }
-      />
-      <SectionCard>
-        {q.data?.length ? (
-          <ul>
-            {q.data.map((j) => (
-              <JobRow key={`${j.id}-${j.status}`} job={j} />
-            ))}
-          </ul>
-        ) : (
-          <Muted>No activity yet.</Muted>
-        )}
-      </SectionCard>
-    </>
+  if (q.isError) return <Note tone="danger">Could not load the operations.</Note>;
+  return q.data?.length ? (
+    <ul>
+      {q.data.map((j) => (
+        <JobRow key={`${j.id}-${j.status}`} job={j} />
+      ))}
+    </ul>
+  ) : (
+    <Muted>{q.isLoading ? "Loading…" : "No operations yet."}</Muted>
   );
 }
 
-export function InfraAudit() {
+function Changes() {
   const q = useQuery({
     queryKey: ["audit"],
     queryFn: () => api<AuditRow[]>("/admin/audit"),
     refetchInterval: 15_000,
   });
+  if (q.isError) return <Note tone="danger">Could not load the audit log.</Note>;
+  return q.data?.length ? (
+    <Table>
+      <TableBody>
+        {q.data.map((a) => (
+          <TableRow key={a.id}>
+            <TableCell className="text-xs whitespace-nowrap text-muted-foreground">
+              {fmtDateTime(a.at)}
+            </TableCell>
+            <TableCell>{a.user?.name ?? "system"}</TableCell>
+            <TableCell className="font-semibold">{a.action}</TableCell>
+            <TableCell className="text-muted-foreground">{a.target}</TableCell>
+            <TableCell className="text-xs text-muted-foreground">{a.detail}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  ) : (
+    <Muted>{q.isLoading ? "Loading…" : "Nothing recorded yet."}</Muted>
+  );
+}
+
+/** One log, two views: what the portal ran on the clusters, and who asked for what. */
+export function InfraActivity() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const show = params.get("show") === "changes" ? "changes" : "operations";
   return (
     <>
       <PageHeader
-        title="Audit log"
+        title="Activity"
         description={
-          <>
-            Who did what. <HelpTip topic="auditLog" label="the audit log" />
-          </>
+          show === "changes" ? (
+            <>
+              Who did what, newest first. <HelpTip topic="auditLog" label="the audit log" />
+            </>
+          ) : (
+            <>
+              Operations the portal has run on the clusters, newest first.{" "}
+              <HelpTip topic="activityLog" label="operations" />
+            </>
+          )
+        }
+        actions={
+          <Tabs
+            value={show}
+            onValueChange={(v) =>
+              router.replace(v === "changes" ? "/infra/activity?show=changes" : "/infra/activity")
+            }
+          >
+            <TabsList>
+              <TabsTrigger value="operations">Operations</TabsTrigger>
+              <TabsTrigger value="changes">Changes (audit log)</TabsTrigger>
+            </TabsList>
+          </Tabs>
         }
       />
-      <SectionCard>
-        <Table>
-          <TableBody>
-            {q.data?.map((a) => (
-              <TableRow key={a.id}>
-                <TableCell className="text-xs whitespace-nowrap text-muted-foreground">
-                  {fmtDateTime(a.at)}
-                </TableCell>
-                <TableCell>{a.user?.name ?? "system"}</TableCell>
-                <TableCell className="font-semibold">{a.action}</TableCell>
-                <TableCell className="text-muted-foreground">{a.target}</TableCell>
-                <TableCell className="text-xs text-muted-foreground">{a.detail}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </SectionCard>
+      <SectionCard>{show === "changes" ? <Changes /> : <Operations />}</SectionCard>
     </>
   );
 }

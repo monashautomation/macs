@@ -13,7 +13,9 @@ import {
 import { Input } from "@monashautomation/ui/input";
 import { PageHeader } from "@monashautomation/ui/page-header";
 import { SectionCard } from "@monashautomation/ui/section-card";
+import { Tabs, TabsList, TabsTrigger } from "@monashautomation/ui/tabs";
 import { useQuery } from "@tanstack/react-query";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, type Person, type Unmanaged, useAct, useClusters, useVms } from "@/lib/client";
 import { Field, Muted, Note, Pick, VmTable } from "../common";
@@ -129,6 +131,29 @@ function Adopt() {
         </DialogContent>
       </Dialog>
     </SectionCard>
+  );
+}
+
+const TABS = [
+  ["/infra/machines", "Virtual machines"],
+  ["/infra/machines/gpus", "GPUs"],
+  ["/infra/machines/services", "Services"],
+] as const;
+
+/** The three views under Machines. Each is its own page, so links and Back work. */
+export function MachineTabs() {
+  const path = usePathname();
+  const router = useRouter();
+  return (
+    <Tabs value={path} onValueChange={(href) => router.push(href)} className="mb-5">
+      <TabsList className="max-w-full overflow-x-auto">
+        {TABS.map(([href, label]) => (
+          <TabsTrigger key={href} value={href}>
+            {label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
   );
 }
 

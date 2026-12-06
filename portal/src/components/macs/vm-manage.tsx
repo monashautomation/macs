@@ -106,7 +106,7 @@ export function FirstSteps({ vm }: { vm: Detail }) {
           ]
         : [
             "Open the terminal and sign in with the login above",
-            "Add your SSH key under Settings, then connect over SSH",
+            "Add your SSH key under Access & settings, then connect over SSH",
           ]),
     ...(vm.maxSnapshots ? ["Take a snapshot once it is set up the way you like"] : []),
   ];
@@ -677,7 +677,7 @@ function DangerPanel({ vm, run, onLogin }: { vm: Detail; run: Run; onLogin: () =
   );
 }
 
-/** Everything under the Settings tab. People a VM is shared with only get the login card. */
+/** Everything under the Access & settings tab. People a VM is shared with only get the login card. */
 export function VmSettings({ vm, run, onLogin }: { vm: Detail; run: Run; onLogin: () => void }) {
   const router = useRouter();
   const session = useSession();

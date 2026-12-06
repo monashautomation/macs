@@ -558,3 +558,63 @@ export async function listNotifications(who: Who) {
 export async function markNotificationsRead(who: Who) {
   await db.notification.updateMany({ where: { userId: who.id, readAt: null }, data: { readAt: new Date() } });
 }
+
+// -- my requests ---------------------------------------------------------
+
+/**
+ * Everything of this person's that is waiting on the infrastructure team:
+ * VMs, GPU access, published services and higher limits. Their own rows only.
+ */
+export async function myRequests(who: Who) {
+  const c = core();
+  const clusterName = (id: string) => c.findCluster(id)?.name ?? id;
+  const [vms, services, grants] = await Promise.all([
+    db.vm.findMany({
+      where: { ownerId: who.id, OR: [{ status: "pending" }, { status: "active", gpuAccess: "requested" }] },
+      orderBy: { createdAt: "asc" },
+    }),
+    db.service.findMany({
+      where: { status: "pending", vm: { ownerId: who.id } },
+      include: { vm: true },
+      orderBy: { createdAt: "asc" },
+    }),
+    db.quotaGrant.findMany({ where: { userId: who.id, status: "pending" }, orderBy: { createdAt: "asc" } }),
+  ]);
+  return [
+    ...vms.map((v) =>
+      v.status === "pending"
+        ? {
+            id: `vm-${v.id}`,
+            kind: "vm" as const,
+            title: `New VM "${v.name}"`,
+            detail: `${clusterName(v.clusterId)}${v.gpuAccess === "requested" ? " · with GPU access" : ""}`,
+            link: `/vms/${v.id}`,
+            since: v.createdAt.toISOString(),
+          }
+        : {
+            id: `gpu-${v.id}`,
+            kind: "gpu" as const,
+            title: `GPU access for "${v.name}"`,
+            detail: clusterName(v.clusterId),
+            link: `/vms/${v.id}`,
+            since: v.updatedAt.toISOString(),
+          },
+    ),
+    ...services.map((s) => ({
+      id: `service-${s.id}`,
+      kind: "service" as const,
+      title: `Publish "${s.name}"`,
+      detail: `${s.protocol}/${s.port} on ${s.vm.name}`,
+      link: `/vms/${s.vmId}`,
+      since: s.createdAt.toISOString(),
+    })),
+    ...grants.map((g) => ({
+      id: `limits-${g.id}`,
+      kind: "limits" as const,
+      title: "Higher limits",
+      detail: clusterName(g.clusterId),
+      link: "",
+      since: g.createdAt.toISOString(),
+    })),
+  ];
+}

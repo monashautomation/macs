@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge } from "@monashautomation/ui/badge";
+import { Button } from "@monashautomation/ui/button";
 import { Meter } from "@monashautomation/ui/meter";
 import { PageHeader } from "@monashautomation/ui/page-header";
 import { SectionCard } from "@monashautomation/ui/section-card";
@@ -157,7 +158,17 @@ export function InfraOverview() {
   const metrics = useClusterMetrics();
   return (
     <>
-      <PageHeader title="Overview" description="Every cluster the portal manages." />
+      <PageHeader
+        title="Overview"
+        description="Every cluster the portal manages."
+        actions={
+          <Button asChild variant="outline">
+            <Link href="/infra/activity" className="text-foreground no-underline">
+              Activity and audit log
+            </Link>
+          </Button>
+        }
+      />
       <div className="space-y-5">
         {q.data?.map((c) => (
           <ClusterPanel key={c.id} c={c} m={metrics.data?.find((x) => x.id === c.id)} />

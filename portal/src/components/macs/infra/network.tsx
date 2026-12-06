@@ -9,14 +9,14 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/providers";
-import { api, type Overview, type Service, useAct, useOverview } from "@/lib/client";
+import { api, type Overview, type Service, useAct } from "@/lib/client";
 import { Muted, Note, ServiceAddress } from "../common";
 import { HelpTip } from "../help";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap gap-x-3 border-b border-border py-2 text-sm last:border-0">
-      <dt className="w-44 shrink-0 text-muted-foreground">{label}</dt>
+      <dt className="w-28 shrink-0 text-muted-foreground">{label}</dt>
       <dd className="min-w-0 flex-1">{children}</dd>
     </div>
   );
@@ -24,28 +24,28 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 const list = (items: (string | number)[], none: string) => (items.length ? items.join(", ") : none);
 
-function Policy({ c }: { c: Overview }) {
+/** A cluster's network policy, shown on its card, with the one action that goes with it. */
+export function ClusterNetwork({ c }: { c: Overview }) {
   const n = c.network;
   const confirm = useConfirm();
   const sync = useAct(() =>
     api(`/admin/clusters/${c.id}/network-sync`, { method: "POST", body: {} }).then(() =>
-      toast.success("Started — follow it under Activity."),
+      toast.success("Started. Follow it under Overview, Activity."),
     ),
   );
   return (
-    <SectionCard
-      title={
-        <>
-          {c.name} <HelpTip topic="networkPolicy" label="network policy" />
-          <StatusBadge tone={n.isolated ? "info" : "neutral"}>
-            {n.isolated ? "isolated" : "open LAN"}
-          </StatusBadge>
-        </>
-      }
-      actions={
-        n.isolated ? (
+    <div className="mt-4 border-t border-border pt-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-sm font-semibold">Network</h3>
+        <HelpTip topic="networkPolicy" label="network policy" />
+        <StatusBadge tone={n.isolated ? "info" : "neutral"}>
+          {n.isolated ? "isolated" : "open LAN"}
+        </StatusBadge>
+        {n.isolated ? (
           <Button
             variant="outline"
+            size="sm"
+            className="ml-auto"
             disabled={sync.isPending}
             onClick={async () => {
               if (
@@ -58,15 +58,16 @@ function Policy({ c }: { c: Overview }) {
                 sync.mutate();
             }}
           >
-            Re-apply to all VMs
+            Re-apply firewall rules
           </Button>
-        ) : null
-      }
-    >
+        ) : null}
+      </div>
       {n.firewallOk === false ? (
-        <Note tone="danger">The datacenter firewall is off: none of this is being enforced.</Note>
+        <div className="mt-2">
+          <Note tone="danger">The datacenter firewall is off: none of this is being enforced.</Note>
+        </div>
       ) : null}
-      <dl>
+      <dl className="mt-1">
         <Row label="Network">
           {n.label || "—"}{" "}
           <span className="text-muted-foreground">
@@ -80,7 +81,7 @@ function Policy({ c }: { c: Overview }) {
             <Row label="Owner access">
               Ports {list(n.accessPorts, "none")} from {list(n.accessSources, "anywhere")}
             </Row>
-            <Row label="Published services">
+            <Row label="Services">
               {n.services
                 ? `Reachable from ${list(n.publicSources, "anywhere")} · ${n.serviceApproval === "required" ? "each needs approval" : "self-service"} · ${n.published} open`
                 : "Not offered"}
@@ -91,17 +92,15 @@ function Policy({ c }: { c: Overview }) {
         )}
       </dl>
       {n.isolated ? (
-        <p className="mt-3 text-xs text-muted-foreground">
-          Policy is set in the config file under this cluster's network section. After changing sources or
-          ports, re-apply.
+        <p className="mt-2 text-xs text-muted-foreground">
+          Change these under Edit. After changing sources or ports, re-apply the firewall rules.
         </p>
       ) : null}
-    </SectionCard>
+    </div>
   );
 }
 
-export function InfraNetwork() {
-  const overview = useOverview();
+export function InfraServices() {
   const confirm = useConfirm();
   const services = useQuery({
     queryKey: ["admin-services"],
@@ -112,25 +111,16 @@ export function InfraNetwork() {
   return (
     <>
       <PageHeader
-        title="Network & services"
+        title="Services"
         description={
           <>
-            How each cluster's VMs sit on the network, and every published port.{" "}
-            <HelpTip topic="networkPolicy" label="network policy" />
+            Every port any member has published or asked to publish.{" "}
+            <HelpTip topic="allServices" label="this list" />
           </>
         }
       />
       <div className="space-y-5">
-        {overview.data?.map((c) => (
-          <Policy key={c.id} c={c} />
-        ))}
-        <SectionCard
-          title={
-            <>
-              All published services <HelpTip topic="allServices" label="this list" />
-            </>
-          }
-        >
+        <SectionCard>
           {services.data?.length ? (
             <ul className="text-sm">
               {services.data.map((s) => (

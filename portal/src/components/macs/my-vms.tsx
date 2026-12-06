@@ -23,8 +23,19 @@ import { Cpu, Hourglass, MemoryStick, Network, Plus, Power, Server } from "lucid
 import Link from "next/link";
 import { useState } from "react";
 import { useConfirm } from "@/components/providers";
-import { api, type Cluster, type Lab, useAct, useClusters, useLabs, useVms, type Vm } from "@/lib/client";
-import { Field, Note, VmTable } from "./common";
+import {
+  api,
+  type Cluster,
+  type Lab,
+  type MyRequest,
+  useAct,
+  useClusters,
+  useLabs,
+  useMyRequests,
+  useVms,
+  type Vm,
+} from "@/lib/client";
+import { Field, fmtDateTime, Note, VmTable } from "./common";
 import { HelpTip } from "./help";
 
 /** A lab's VMs together, with the one thing you do to a whole lab: delete it. */
@@ -225,7 +236,44 @@ function ClusterCard({ c }: { c: Cluster }) {
   );
 }
 
+const REQUEST_KIND: Record<MyRequest["kind"], string> = {
+  vm: "New VM",
+  gpu: "GPU access",
+  service: "Service",
+  limits: "Limits",
+};
+
+/** Everything of yours that is waiting on the infrastructure team, in one place. */
+function MyRequests({ items }: { items: MyRequest[] }) {
+  if (!items.length) return null;
+  return (
+    <SectionCard
+      title={
+        <>
+          My requests <HelpTip topic="myRequests" label="my requests" />
+          <StatusBadge tone="warning">{items.length} waiting</StatusBadge>
+        </>
+      }
+    >
+      <ul className="text-sm">
+        {items.map((r) => (
+          <li
+            key={r.id}
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-2 last:border-0"
+          >
+            <Badge variant="secondary">{REQUEST_KIND[r.kind]}</Badge>
+            <span className="font-semibold">{r.link ? <Link href={r.link}>{r.title}</Link> : r.title}</span>
+            <span className="text-muted-foreground">{r.detail}</span>
+            <span className="ml-auto text-xs text-muted-foreground">asked {fmtDateTime(r.since)}</span>
+          </li>
+        ))}
+      </ul>
+    </SectionCard>
+  );
+}
+
 export function MyVms() {
+  const requests = useMyRequests();
   const vms = useVms();
   const clusters = useClusters();
   const labs = useLabs();
@@ -235,7 +283,7 @@ export function MyVms() {
   const loose = (vms.data ?? []).filter((v) => !grouped.has(v.id));
   const mine = (vms.data ?? []).filter((v) => ["active", "provisioning", "pending"].includes(v.status));
   const running = mine.filter((v) => v.power === "running").length;
-  const waiting = mine.filter((v) => v.status === "pending" || v.gpuAccess === "requested").length;
+  const waiting = requests.data?.length ?? 0;
   return (
     <>
       <PageHeader
@@ -244,7 +292,7 @@ export function MyVms() {
         actions={
           none ? null : (
             <Button asChild>
-              <Link href="/new" className="text-primary-foreground no-underline">
+              <Link href="/images" className="text-primary-foreground no-underline">
                 <Plus aria-hidden /> New VM
               </Link>
             </Button>
@@ -258,6 +306,7 @@ export function MyVms() {
         />
       ) : (
         <div className="space-y-6">
+          <MyRequests items={requests.data ?? []} />
           {mine.length ? (
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <StatTile
@@ -309,7 +358,7 @@ export function MyVms() {
             <EmptyState
               icon={<Server />}
               title="No VMs yet"
-              description="Pick an image and a size, and your VM is ready in a minute or two."
+              description="Choose New VM to pick something from the library. It is ready in a minute or two."
             />
           )}
         </div>

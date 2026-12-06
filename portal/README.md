@@ -9,10 +9,12 @@ follows the platform app standard (central-platform-argocd `docs/standards/app-s
 
 ## What it does
 
-- **Two workspaces.** Everyone gets _My VMs_, _Images_, _GPUs_ and _Services_.
-  Systems & Infra (`ADMIN_GROUPS`) also get _Infrastructure_: overview,
-  approvals, every VM, GPU swaps, image library, network policy, people,
-  activity and audit log.
+- **Two workspaces.** Everyone gets _My VMs_ (with anything of theirs
+  waiting on a decision), _Library_, _GPUs_ and _Services_; new VMs start from
+  the Library. Administrators (`ADMIN_GROUPS`) also get _Infrastructure_:
+  overview (with the activity and audit log), approvals, clusters (with each
+  one's network policy), machines (VMs, GPUs, services), library, people and
+  settings.
 - **Multiple clusters**, each with its own access groups, images, limits,
   quota, network policy and approval policy.
 - **Homelab** is self-service within a quota. VMs are firewalled off from each
@@ -188,7 +190,7 @@ pveum acl modify /mapping/pci/rtx4090 --users macs@pve --roles PVEMappingUser
 firewall with inbound dropped, then allows only the owner's `access_ports` from
 `access_sources`, and each published service's port from `public_sources`. It
 only writes rules whose comment starts with `macs:`. After changing the policy,
-use Infrastructure → Network & services → _Re-apply to all VMs_. If your NetBird
+use Infrastructure → Clusters → _Re-apply firewall rules_ on that cluster. If your NetBird
 routing peer masquerades, the source VMs see is that peer's address — use it in
 the `*_sources` lists. The portal does not configure NetBird itself.
 
@@ -199,7 +201,7 @@ is shut down, migrated to the node of a free GPU if needed
 reverse. If every GPU is held, the scheduler may take one from a portal VM with
 no active booking. It never touches VMs the portal does not manage.
 
-**Images.** Each cluster's library is curated under Infrastructure → Image library, which
+**Images.** Each cluster's library is curated under Infrastructure → Library, which
 lists templates and ISOs found on the cluster. ISO installs create an empty
 UEFI/q35 VM booted from the installer.
 
@@ -216,7 +218,7 @@ agent once it has booted, so templates need `qemu-guest-agent` installed and the
 API token needs guest-agent rights. If the script fails the VM stays up and the
 owner can retry. Setups declare a minimum size and the ports they serve; on an
 isolated cluster those ports are published (or sent for approval). Systems &
-Infra manage the scripts under Infrastructure → Image library; members never see
+Infra manage the scripts under Infrastructure → Library; members never see
 them. The nine built-ins are starting points and have not been run on real VMs.
 
 The manual path is unchanged: pick an installer under _Install it yourself_ and

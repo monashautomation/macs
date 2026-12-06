@@ -239,7 +239,7 @@ export function InfraImages() {
   return (
     <>
       <PageHeader
-        title="Image library"
+        title="Library"
         description="What people can deploy from. Build templates with Packer (img-builds/) or upload ISOs in Proxmox, then list them here."
         actions={
           <Pick

@@ -21,10 +21,12 @@ import {
   type ClusterProbe,
   useAct,
   useAdminClusters,
+  useOverview,
   useSession,
 } from "@/lib/client";
 import { Crumbs, Field, Note, Pick } from "../common";
 import { HelpTip } from "../help";
+import { ClusterNetwork } from "./network";
 
 /**
  * Clusters are added and configured here, not in a file: connection, who may
@@ -32,6 +34,7 @@ import { HelpTip } from "../help";
  */
 export function InfraClusters() {
   const q = useAdminClusters();
+  const overview = useOverview();
   const confirm = useConfirm();
   const remove = useAct((id: string) => api(`/admin/clusters/${id}`, { method: "DELETE" }), {
     success: "Cluster removed",
@@ -65,6 +68,7 @@ export function InfraClusters() {
         {q.data?.map((c) => {
           const cfg = c.config as { name?: string; approval?: string; driver?: string; description?: string };
           const online = c.nodes.filter((n) => n.status === "online").length;
+          const net = overview.data?.find((o) => o.id === c.id);
           return (
             <SectionCard
               key={c.id}
@@ -123,6 +127,7 @@ export function InfraClusters() {
                   </span>
                 )}
               </div>
+              {net ? <ClusterNetwork c={net} /> : null}
             </SectionCard>
           );
         })}

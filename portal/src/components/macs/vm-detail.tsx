@@ -543,7 +543,7 @@ export function VmDetail({ id }: { id: string }) {
               {cluster?.hasBackups ? "Snapshots & backups" : "Snapshots"}
             </TabsTrigger>
           ) : null}
-          <TabsTrigger value="settings">Settings</TabsTrigger>
+          <TabsTrigger value="settings">Access & settings</TabsTrigger>
           <TabsTrigger value="activity">Activity</TabsTrigger>
         </TabsList>
       </Tabs>

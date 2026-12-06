@@ -284,6 +284,13 @@ export function Images() {
       <PageHeader
         title="Library"
         description="Pick something and it is running in a couple of minutes. One-click installs set up your login and networking for you; installers leave all of that to you."
+        actions={
+          <Button asChild variant="outline">
+            <Link href="/new" className="text-foreground no-underline">
+              Build a custom VM
+            </Link>
+          </Button>
+        }
       />
       <div className="mb-5 flex flex-wrap gap-1">
         {chip(clusterId === "all", "All clusters", () => setClusterId("all"))}
