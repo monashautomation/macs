@@ -2,3 +2,16 @@
 /* Brand tokens, Blinker, Tailwind colour names and the shared components' styles.
    Never hard-code colours: use the token classes (bg-primary, text-muted-foreground, ...). */
 @import "@monashautomation/ui/theme.css";
+
+/* Scrollbars and other browser-drawn controls follow the theme (dark follows the system setting). */
+:root {
+  color-scheme: light dark;
+}
+:root[data-theme="light"],
+:root.light {
+  color-scheme: light;
+}
+:root[data-theme="dark"],
+:root.dark {
+  color-scheme: dark;
+}

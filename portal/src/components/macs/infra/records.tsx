@@ -57,7 +57,7 @@ export function InfraPeople() {
                     {p.isAdmin ? <StatusBadge tone="info">infrastructure</StatusBadge> : null}
                     <span className="block text-xs text-muted-foreground">{p.email}</span>
                   </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
+                  <TableCell className="max-w-md min-w-48 text-xs whitespace-normal text-muted-foreground">
                     {p.groups.join(", ") || "—"}
                   </TableCell>
                   <TableCell className="tabular-nums">{p.vms}</TableCell>
@@ -115,7 +115,9 @@ function Changes() {
             <TableCell>{a.user?.name ?? "system"}</TableCell>
             <TableCell className="font-semibold">{a.action}</TableCell>
             <TableCell className="text-muted-foreground">{a.target}</TableCell>
-            <TableCell className="text-xs text-muted-foreground">{a.detail}</TableCell>
+            <TableCell className="max-w-md min-w-48 text-xs whitespace-normal text-muted-foreground">
+              {a.detail}
+            </TableCell>
           </TableRow>
         ))}
       </TableBody>
