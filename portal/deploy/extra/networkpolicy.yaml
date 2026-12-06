@@ -1,4 +1,6 @@
 # Default deny for the namespace, then exactly what each pod needs.
+# The portal's pods are selected by app.kubernetes.io/instance (the Helm release name): the chart
+# sets app.kubernetes.io/name to its own name, not the app's.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -16,7 +18,7 @@ metadata:
   name: app
 spec:
   podSelector:
-    matchLabels: { app.kubernetes.io/name: macs }
+    matchLabels: { app.kubernetes.io/instance: macs }
   policyTypes: [Ingress, Egress]
   ingress:
     - from:
@@ -43,7 +45,7 @@ spec:
   policyTypes: [Ingress, Egress]
   ingress:
     - from:
-        - podSelector: { matchLabels: { app.kubernetes.io/name: macs } }
+        - podSelector: { matchLabels: { app.kubernetes.io/instance: macs } }
         - podSelector: { matchLabels: { app.kubernetes.io/name: macs-postgres-backup } }
       ports: [{ port: 5432, protocol: TCP }]
 ---
