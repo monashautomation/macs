@@ -96,9 +96,12 @@ jobs:
         run: echo "::notice title=image::${{ steps.meta.outputs.tag }}@${{ steps.push.outputs.digest }}"
 
   # Open the image-bump pull request in central-platform-argocd. Merging that
-  # PR is the deploy. Skipped until this repository has the platform deploy
-  # app's credentials (PLATFORM_DEPLOY_APP_ID variable, PLATFORM_DEPLOY_APP_KEY
-  # secret) and apps/macs exists on the platform's main branch.
+  # PR is the deploy. Same behaviour as the platform's build-image.yml:
+  # - skipped (not failed) until the platform deploy app's credentials exist
+  #   (PLATFORM_DEPLOY_APP_ID variable, PLATFORM_DEPLOY_APP_KEY secret);
+  # - only a notice until apps/macs is on the platform's main branch;
+  # - labels are created on first use, and an older open bump PR for macs is
+  #   closed as superseded, so there is only ever one to review.
   deploy:
     needs: image
     if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.PLATFORM_DEPLOY_APP_ID != ''
@@ -118,14 +121,25 @@ jobs:
           GH_TOKEN: ${{ steps.token.outputs.token }}
           TAG: ${{ needs.image.outputs.tag }}
           DIGEST: ${{ needs.image.outputs.digest }}
+          SOURCE: ${{ github.repository }}
         run: |
+          set -euo pipefail
           f="apps/macs/values.yaml"
           if [ ! -f "$f" ]; then
-            echo "::notice::$f is not on central-platform-argocd main yet; nothing to bump. Image: $TAG@$DIGEST"
+            echo "::notice title=Not deployed yet::$f is not on central-platform-argocd main yet; nothing to bump. Image: $TAG@$DIGEST"
             exit 0
           fi
           yq -i "(.. | select(has(\"image\")) | .image | select(has(\"repository\")) | .tag) = \"${TAG}@${DIGEST}\"" "$f"
+          if git diff --quiet; then echo "::notice::$f already has ${TAG}@${DIGEST}"; exit 0; fi
+          gh label create deploy --color 1393FF --description "Image bump opened by the deploy bot" 2>/dev/null || true
+          gh label create "app:macs" --color 231F20 --description "Deploys apps/macs" 2>/dev/null || true
           git switch -c "deploy/macs-${TAG}"
-          git -c user.name=ma-deploy-bot -c user.email=deploy-bot@users.noreply.github.com commit -am "deploy(macs): ${TAG}"
+          git add "$f"
+          git -c user.name=ma-deploy-bot -c user.email=deploy-bot@users.noreply.github.com commit -m "deploy(macs): ${TAG}"
           git push -u origin HEAD
-          gh pr create --fill --label deploy --label "app:macs"
+          url=$(gh pr create --title "deploy(macs): ${TAG}" \
+            --body "Image ${TAG}@${DIGEST} from ${SOURCE}@${GITHUB_SHA}. Merging this is the deploy." \
+            --label deploy --label "app:macs")
+          for old in $(gh pr list --label "app:macs" --state open --json number,url --jq ".[] | select(.url != \"$url\") | .number"); do
+            gh pr close "$old" --delete-branch --comment "Superseded by $url"
+          done
