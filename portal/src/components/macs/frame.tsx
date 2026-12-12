@@ -107,6 +107,14 @@ export function Frame({
     <AppShell
       appName={appName}
       libraryUrl={libraryUrl}
+      // The same Apps menu as every MA app (the dashboard's switcher); the link is its fallback.
+      apps={
+        <ma-app-switcher className="text-sm">
+          <a href={libraryUrl} className="text-sm text-muted-foreground no-underline hover:text-foreground">
+            All apps
+          </a>
+        </ma-app-switcher>
+      }
       nav={nav}
       user={
         // One tight group on phones, so the app name next to the logo is not cut off.

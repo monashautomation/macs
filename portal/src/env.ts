@@ -86,10 +86,12 @@ export function env(): Env {
   return cached;
 }
 
-/** The "all apps" page of the identity provider: the configured one, else Authentik's own library. */
+/**
+ * Where "All apps" goes when the Apps menu can't open: the configured page, else the Automation
+ * Dashboard's Apps page (the same as every other MA app, never Authentik's own library).
+ */
 export function libraryUrl(): string {
-  const e = env();
-  return e.AUTHENTIK_LIBRARY_URL || `${new URL(e.AUTHENTIK_ISSUER).origin}/if/user/#/library`;
+  return env().AUTHENTIK_LIBRARY_URL || "https://dash.monashautomation.com/apps";
 }
 
 /** Test hook. */
