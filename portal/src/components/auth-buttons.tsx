@@ -1,8 +1,9 @@
 "use client";
 
 import { Button } from "@monashautomation/ui/button";
+import { SignInCard } from "@monashautomation/ui/sign-in-card";
 import { LogOut } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { shouldAutoSignIn } from "@/lib/auto-sign-in";
 
@@ -15,28 +16,44 @@ function signIn(callbackPath: string) {
   });
 }
 
-/**
- * Signs in by itself: anyone already signed in to Monash Automation (Authentik), for example
- * arriving from the dashboard, goes straight through without a second click. Not after signing
- * out, a failed sign-in, or a recent attempt (see shouldAutoSignIn). The button is the fallback.
- */
+/** The fallback button: starts Authentik sign-in when clicked. */
 export function SignInButton({ callbackPath = "/", org = "" }: { callbackPath?: string; org?: string }) {
-  const [auto, setAuto] = useState(false);
+  return <Button onClick={() => signIn(callbackPath)}>{org ? `Sign in with ${org}` : "Sign in"}</Button>;
+}
+
+/**
+ * The signed-out card. Anyone already signed in to Monash Automation (Authentik), for example
+ * arriving from the dashboard, goes straight through: the card says "Signing you in…" (never a
+ * login prompt) while it redirects. Not after signing out, a failed sign-in, or a recent attempt
+ * (see shouldAutoSignIn): then the sign-in prompt shows.
+ */
+export function SignIn({
+  appName,
+  description,
+  org = "",
+  callbackPath = "/",
+}: {
+  appName: string;
+  description?: ReactNode;
+  org?: string;
+  callbackPath?: string;
+}) {
+  const [signingIn, setSigningIn] = useState(true);
   useEffect(() => {
-    if (!shouldAutoSignIn(window.location.search)) return;
-    setAuto(true);
+    if (!shouldAutoSignIn(window.location.search)) {
+      setSigningIn(false);
+      return;
+    }
     void signIn(callbackPath);
   }, [callbackPath]);
 
   return (
-    <div className="flex flex-col items-center gap-3">
-      {auto ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          Signing you in…
-        </p>
-      ) : null}
-      <Button onClick={() => signIn(callbackPath)}>{org ? `Sign in with ${org}` : "Sign in"}</Button>
-    </div>
+    <SignInCard
+      appName={appName}
+      description={description}
+      signingIn={signingIn}
+      action={<SignInButton callbackPath={callbackPath} org={org} />}
+    />
   );
 }
 

@@ -1,9 +1,8 @@
 import { Alert, AlertDescription, AlertTitle } from "@monashautomation/ui/alert";
 import { AppShell } from "@monashautomation/ui/app-shell";
 import { EmptyState } from "@monashautomation/ui/empty-state";
-import { SignInCard } from "@monashautomation/ui/sign-in-card";
 import { headers } from "next/headers";
-import { SignInButton, SignOutButton } from "@/components/auth-buttons";
+import { SignIn, SignOutButton } from "@/components/auth-buttons";
 import { Frame } from "@/components/macs/frame";
 import { MyVms } from "@/components/macs/my-vms";
 import { env, libraryUrl } from "@/env";
@@ -22,10 +21,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
   if (!principal || principal.kind !== "user") {
     return (
       <AppShell appName={e.APP_NAME} libraryUrl={libraryUrl()}>
-        <SignInCard
+        <SignIn
           appName={e.APP_NAME}
           description={`Sign in with your ${orgName ? `${orgName} ` : ""}account to deploy and manage your VMs and GPU time.`}
-          action={<SignInButton org={orgName} />}
+          org={orgName}
         />
       </AppShell>
     );
