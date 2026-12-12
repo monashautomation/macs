@@ -1,5 +1,6 @@
 import { Toaster } from "@monashautomation/ui/sonner";
 import type { Metadata } from "next";
+import Script from "next/script";
 import type { ReactNode } from "react";
 import { Providers } from "@/components/providers";
 import "./globals.css";
@@ -14,6 +15,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <Providers>{children}</Providers>
         <Toaster />
+        {/* The Automation Dashboard's app switcher (<ma-app-switcher> in the top bar). */}
+        <Script src="https://dash.monashautomation.com/embed/app-switcher.js" strategy="afterInteractive" />
       </body>
     </html>
   );
