@@ -32,23 +32,10 @@ Systems & Infra member.
    user's group names in a `groups` claim. Bind the application to the groups
    allowed in. Check `ADMIN_GROUPS` and each cluster's `allowed_groups` in the
    values against the real group names.
-4. **Proxmox (S&I).** On each cluster create a user and API token for the
-   portal (for example `macs@pve!portal`, privilege separation off) with a role
-   holding: `VM.Allocate VM.Clone VM.Config.CDROM VM.Config.CPU
-   VM.Config.Cloudinit VM.Config.Disk VM.Config.HWType VM.Config.Memory
-   VM.Config.Network VM.Config.Options VM.Audit VM.PowerMgmt VM.Console
-   VM.Migrate VM.Snapshot VM.Snapshot.Rollback VM.Backup VM.Monitor
-   VM.GuestAgent.Audit VM.GuestAgent.Unrestricted Datastore.AllocateSpace
-   Datastore.Audit SDN.Use Sys.Audit Mapping.Use`, on `/vms`, the VM and backup
-   storages, the SDN zone/bridge and `/mapping/pci/<name>`. For GPUs create a
-   **PCI resource mapping** covering every card (API tokens cannot attach raw
-   PCI ids). Turn the **datacenter firewall on** on the homelab cluster
-   (isolation depends on it) after checking its rules allow what must keep
-   working. Templates need `qemu-guest-agent` and cloud-init.
-5. **Clusters are added after the first deploy**, in the app (see "First
-   run"). Have ready for each: the API address as the pods reach it, the token
-   id and secret from step 4, the storage and bridge names, a free VMID range,
-   and for GPUs the node of each card and the PCI mapping name.
+4. **Proxmox (S&I).** Each cluster needs a user, role and API token for the
+   portal: see [Adding a cluster](add-a-cluster.md).
+5. **Clusters are added after the first deploy**, in the app (Infrastructure →
+   Clusters → Add cluster), which walks through the same steps.
 6. **OpenBao (S&I).** The same shape as every other app (platform
    `docs/MIGRATION.md`, "Moving an app's secrets into OpenBao"), in the OpenBao UI:
    1. **Secrets engine:** enable a KV **version 2** engine at path `macs`.

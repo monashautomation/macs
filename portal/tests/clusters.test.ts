@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { resetEnvForTests } from "@/env";
 import { db } from "@/lib/db";
+import { missingPrivileges, PRIVS_8, PRIVS_9 } from "@/lib/proxmox-privileges";
 import { Core } from "@/server/core";
 import * as cl from "@/server/handlers/clusters";
 import * as infra from "@/server/handlers/infra";
@@ -32,6 +33,34 @@ const sim = {
   limits: { max_cores: 2, max_memory_mb: 4096, max_disk_gb: 40 },
   templates: [{ id: "ubuntu", name: "Ubuntu", vmid: 9000 }],
 };
+
+describe("token privileges", () => {
+  const all = Object.fromEntries(PRIVS_9.split(" ").map((p) => [p, 1]));
+  it("accepts a role granted at the root, on either Proxmox generation", () => {
+    expect(missingPrivileges({ "/": all }, true)).toEqual([]);
+    const v8 = Object.fromEntries(PRIVS_8.split(" ").map((p) => [p, 1]));
+    expect(missingPrivileges({ "/": v8 }, true)).toEqual([]);
+  });
+  it("names what is missing and where, and needs Mapping.Use only for a GPU mapping", () => {
+    const { "VM.Snapshot": _s, "Mapping.Use": _m, ...rest } = all;
+    expect(missingPrivileges({ "/": rest }, false)).toEqual(["VM.Snapshot on /vms"]);
+    expect(missingPrivileges({ "/": rest }, true)).toEqual([
+      "VM.Snapshot on /vms",
+      "Mapping.Use on /mapping/pci",
+    ]);
+    // Granted only on /vms: storage, nodes and networking are missing.
+    expect(missingPrivileges({ "/vms": all }, false)).toEqual([
+      "Datastore.AllocateSpace on /storage",
+      "Datastore.Audit on /storage",
+      "Sys.Audit on /nodes",
+      "SDN.Use on /sdn",
+    ]);
+    const { "VM.GuestAgent.Audit": _a, ...noAgent } = all;
+    expect(missingPrivileges({ "/": noAgent }, false)).toEqual([
+      "VM.GuestAgent.Audit + VM.GuestAgent.Unrestricted (Proxmox VE 9) or VM.Monitor (VE 8) on /vms",
+    ]);
+  });
+});
 
 describe("secret box", () => {
   it("round-trips and refuses anything it did not seal", () => {
@@ -119,6 +148,12 @@ describe.skipIf(!hasDb)("clusters managed in the app", () => {
     const admin = p.who("admin");
     const tried = await cl.testCluster({ config: sim });
     expect(tried).toMatchObject({ ok: true, firewall: true, templates: [{ vmid: 9000 }] });
+    // It finds what the form offers, and the simulated token holds every privilege.
+    expect(tried).toMatchObject({
+      missing: [],
+      found: { bridges: ["vmbr0"], mappings: [], vmids: { free: [1000, 1999] } },
+    });
+    if (tried.ok) expect(tried.found.storages.map((s) => s.storage)).toContain("local-lvm");
     expect(await db.cluster.count()).toBe(0);
 
     await cl.createCluster(admin, { id: "sandbox", config: sim });

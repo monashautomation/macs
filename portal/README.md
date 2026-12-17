@@ -161,15 +161,9 @@ OAuth2/OpenID provider + application. Redirect URI
 
 ### Proxmox
 
-One API token per cluster. As a starting point (tighten to taste, and check the
-role names on your PVE version):
-
-```bash
-pveum user add macs@pve
-pveum user token add macs@pve portal --privsep 0
-pveum acl modify / --users macs@pve --roles PVEAdmin
-pveum acl modify /mapping/pci/rtx4090 --users macs@pve --roles PVEMappingUser
-```
+One API token per cluster, with a role holding only what the portal uses. The
+steps are in [docs/add-a-cluster.md](docs/add-a-cluster.md) and on the app's
+Add cluster page, whose Test connection reports any privilege a token lacks.
 
 - **GPU passthrough:** create one PCI **resource mapping** (Datacenter →
   Resource Mappings) containing the GPU on each node and name it in

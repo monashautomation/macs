@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { BlockList } from "node:net";
+import { PRIVS_9 } from "@/lib/proxmox-privileges";
 import type { ClusterConfig } from "@/server/config";
 import {
   bufferedStream,
@@ -7,11 +8,13 @@ import {
   type FirewallRule,
   hostpciEntries,
   type Params,
+  type PciMapping,
   type ProxmoxDriver,
   ProxmoxError,
   type PveBackup,
   type PveConfig,
   type PveSnapshot,
+  type PveStorage,
   type Timeframe,
 } from "./types";
 
@@ -371,6 +374,52 @@ export class MockProxmox implements ProxmoxDriver {
 
   async clusterFirewallEnabled() {
     return this.datacenterFirewall;
+  }
+
+  async storages(): Promise<PveStorage[]> {
+    const c = this.cfg;
+    const list: PveStorage[] = [
+      { storage: "local", type: "dir", content: ["iso", "vztmpl", "backup"], shared: false },
+      {
+        storage: c.storage,
+        type: c.shared_storage ? "rbd" : "lvmthin",
+        content: ["images"],
+        shared: c.shared_storage,
+      },
+    ];
+    if (c.iso_storage && c.iso_storage !== "local")
+      list.push({ storage: c.iso_storage, type: "nfs", content: ["iso"], shared: true });
+    if (c.backup_storage)
+      list.push({ storage: c.backup_storage, type: "pbs", content: ["backup"], shared: true });
+    return list;
+  }
+
+  async bridges(_node: string) {
+    return [...new Set(["vmbr0", this.cfg.bridge].filter(Boolean))].sort();
+  }
+
+  async pciMappings(): Promise<PciMapping[]> {
+    const g = this.cfg.gpu;
+    if (!g.mapping) return [];
+    return [
+      {
+        id: g.mapping,
+        description: g.devices[0]?.model ?? "",
+        devices: g.devices.map((d) => ({ node: d.node, path: "0000:01:00.0" })),
+      },
+    ];
+  }
+
+  /** What the simulated token may do: everything, unless a test narrows it. */
+  grants: Record<string, string[]> = { "/": [...PRIVS_9.split(" ")] };
+
+  async permissions() {
+    return Object.fromEntries(
+      Object.entries(this.grants).map(([path, privs]) => [
+        path,
+        Object.fromEntries(privs.map((p) => [p, 1])),
+      ]),
+    );
   }
 
   /** Would a packet from `source` to this VM's port get through its firewall? */

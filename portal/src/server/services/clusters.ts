@@ -3,6 +3,7 @@ import { z } from "zod";
 import { env } from "@/env";
 import { db } from "@/lib/db";
 import { logger } from "@/lib/logger";
+import { missingPrivileges } from "@/lib/proxmox-privileges";
 import { type ClusterConfig, clusterSchema, seedFile } from "@/server/config";
 import type { Core } from "@/server/core";
 import { ProxmoxClient } from "@/server/proxmox/client";
@@ -142,6 +143,33 @@ export async function saveCluster(core: Core, id: string, input: ClusterInput): 
 }
 
 /** Try a cluster's connection without saving anything. */
+/**
+ * What the form can offer from the cluster itself: storages, bridges, GPU
+ * mappings and a free VM ID range. Each part that Proxmox refuses is empty.
+ */
+async function discover(
+  drv: ProxmoxDriver,
+  nodes: { node: string; status: string }[],
+  vms: { vmid: number }[],
+) {
+  const online = nodes.filter((n) => n.status === "online").map((n) => n.node);
+  const [storages, mappings, bridgeLists] = await Promise.all([
+    drv.storages().catch(() => []),
+    drv.pciMappings().catch(() => []),
+    Promise.all(online.map((n) => drv.bridges(n).catch(() => [] as string[]))),
+  ]);
+  const used = vms.map((v) => v.vmid);
+  // The first block of a thousand IDs, from 1000 up, that nothing uses yet.
+  let block = 1;
+  while (block < 99 && used.some((id) => id >= block * 1000 && id <= block * 1000 + 999)) block++;
+  return {
+    storages,
+    bridges: [...new Set(bridgeLists.flat())].sort(),
+    mappings: mappings.map((m) => ({ id: m.id, description: m.description, devices: m.devices })),
+    vmids: { used, free: [block * 1000, block * 1000 + 999] as [number, number] },
+  };
+}
+
 export async function probe(input: ClusterInput, existingId?: string) {
   const existing = existingId ? await db.cluster.findUnique({ where: { id: existingId } }) : null;
   const { stored, secretEnv, secretEnc } = prepare(input, existing);
@@ -151,13 +179,20 @@ export async function probe(input: ClusterInput, existingId?: string) {
       ? new MockProxmox({ ...config, id: `probe-${config.id}` })
       : new ProxmoxClient(config);
   try {
-    const [nodes, vms, firewall] = [await drv.nodes(), await drv.vms(), await drv.clusterFirewallEnabled()];
+    const [nodes, vms] = [await drv.nodes(), await drv.vms()];
+    // Reading the firewall options and the token's privileges need rights of
+    // their own; a refusal is reported, not a failed connection.
+    const firewall = await drv.clusterFirewallEnabled().catch(() => null);
+    const perms = await drv.permissions().catch(() => null);
     return {
       ok: true as const,
       nodes: nodes.map((n) => ({ node: n.node, status: n.status })),
       templates: vms.filter((v) => v.template).map((v) => ({ vmid: v.vmid, name: v.name })),
       vmCount: vms.filter((v) => !v.template).length,
       firewall,
+      /** Required privileges the token lacks; null if Proxmox would not say. */
+      missing: perms ? missingPrivileges(perms, !!config.gpu.mapping) : null,
+      found: await discover(drv, nodes, vms),
     };
   } catch (e) {
     if (!(e instanceof ProxmoxError)) throw e;

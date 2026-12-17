@@ -6,12 +6,14 @@ import {
   type ConsoleStream,
   type FirewallRule,
   type Params,
+  type PciMapping,
   type ProxmoxDriver,
   ProxmoxError,
   type PveBackup,
   type PveConfig,
   type PveNode,
   type PveSnapshot,
+  type PveStorage,
   type PveVm,
   type Timeframe,
   type VmMetric,
@@ -309,6 +311,57 @@ export class ProxmoxClient implements ProxmoxDriver {
 
   async clusterFirewallEnabled() {
     return !!(await this.call<{ enable?: number } | null>("GET", "/cluster/firewall/options"))?.enable;
+  }
+
+  async storages(): Promise<PveStorage[]> {
+    const rows = await this.call<Record<string, unknown>[]>("GET", "/storage");
+    return rows
+      .filter((r) => !r.disable)
+      .map((r) => ({
+        storage: String(r.storage),
+        type: String(r.type ?? ""),
+        content: String(r.content ?? "")
+          .split(",")
+          .map((c) => c.trim())
+          .filter(Boolean),
+        shared:
+          !!Number(r.shared ?? 0) ||
+          ["rbd", "cephfs", "nfs", "cifs", "pbs", "glusterfs", "iscsi"].includes(String(r.type)),
+      }));
+  }
+
+  async bridges(node: string): Promise<string[]> {
+    const rows = await this.call<Record<string, unknown>[]>(
+      "GET",
+      `/nodes/${encodeURIComponent(node)}/network`,
+      {
+        type: "any_bridge",
+      },
+    );
+    return rows.map((r) => String(r.iface)).sort();
+  }
+
+  async pciMappings(): Promise<PciMapping[]> {
+    const rows = await this.call<Record<string, unknown>[]>("GET", "/cluster/mapping/pci");
+    return rows.map((r) => ({
+      id: String(r.id),
+      description: String(r.description ?? ""),
+      // Each entry is "node=srv2,path=0000:01:00.0,id=10de:2684,...".
+      devices: (Array.isArray(r.map) ? r.map : []).map((entry) => {
+        const kv = Object.fromEntries(
+          String(entry)
+            .split(",")
+            .map((part) => part.split("=") as [string, string]),
+        );
+        return { node: kv.node ?? "", path: kv.path ?? "" };
+      }),
+    }));
+  }
+
+  async permissions() {
+    return (
+      (await this.call<Record<string, Record<string, number>> | null>("GET", "/access/permissions")) ?? {}
+    );
   }
 
   // -- usage history ----------------------------------------------------

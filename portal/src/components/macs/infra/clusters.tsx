@@ -26,6 +26,7 @@ import {
 } from "@/lib/client";
 import { Crumbs, Field, Note, Pick } from "../common";
 import { HelpTip } from "../help";
+import { ClusterGuide } from "./cluster-guide";
 import { ClusterNetwork } from "./network";
 
 /**
@@ -61,7 +62,7 @@ export function InfraClusters() {
         <EmptyState
           icon={<Server />}
           title="No clusters yet"
-          description="Add a Proxmox cluster to start offering VMs. You need its API address and an API token."
+          description="Add a Proxmox cluster to start offering VMs. Add cluster walks you through creating its API token."
         />
       ) : null}
       <div className="grid gap-4 md:grid-cols-2">
@@ -361,6 +362,59 @@ function Toggle({
   );
 }
 
+type Found = Extract<ClusterProbe, { ok: true }>["found"];
+
+/** Fields that decide whether the connection works; changing one means testing again. */
+const CONNECTION: (keyof Draft)[] = [
+  "driver",
+  "endpoint",
+  "auth",
+  "tokenId",
+  "username",
+  "secret",
+  "secretFrom",
+  "secretEnv",
+  "verifyTls",
+];
+
+/**
+ * Fill what the cluster told us into the form: only fields that are empty or
+ * no longer valid there, so nothing the admin chose is overwritten.
+ */
+function fillFrom(d: Draft, f: Found): Draft {
+  const next = { ...d };
+  const holds = (kind: string) => f.storages.filter((s) => s.content.includes(kind));
+  const best = (list: Found["storages"]) => list.find((s) => s.shared) ?? list[0];
+  const disks = holds("images");
+  if (disks.length && !disks.some((s) => s.storage === d.storage)) {
+    const pick = best(disks);
+    if (pick) {
+      next.storage = pick.storage;
+      next.sharedStorage = pick.shared;
+    }
+  }
+  if (!d.isoStorage) next.isoStorage = best(holds("iso"))?.storage ?? "";
+  if (!d.backupStorage) next.backupStorage = holds("backup").find((s) => s.type === "pbs")?.storage ?? "";
+  if (!d.bridge && f.bridges.length)
+    next.bridge = f.bridges.includes("vmbr0") ? "vmbr0" : (f.bridges[0] ?? "");
+  const [from, to] = [Number(d.vmidFrom), Number(d.vmidTo)];
+  if (!(from > 0 && to >= from) || f.vmids.used.some((v) => v >= from && v <= to)) {
+    next.vmidFrom = String(f.vmids.free[0]);
+    next.vmidTo = String(f.vmids.free[1]);
+  }
+  const [only] = f.mappings;
+  if (!d.gpuMapping && f.mappings.length === 1 && only) {
+    next.gpuMapping = only.id;
+    if (!d.gpuDevices.trim())
+      next.gpuDevices = only.devices
+        .map((dev, i) => `gpu-${i + 1}, ${dev.node}, ${only.description || "GPU"}`)
+        .join("\n");
+  }
+  return next;
+}
+
+const NONE = "__none";
+
 export function ClusterEditor({ id }: { id: string | null }) {
   const router = useRouter();
   const q = useAdminClusters();
@@ -395,7 +449,10 @@ export function ClusterEditor({ id }: { id: string | null }) {
       api<ClusterProbe>("/admin/clusters/test", {
         method: "POST",
         body: { ...(id ? { id } : {}), ...body() },
-      }).then(setProbe),
+      }).then((p) => {
+        setProbe(p);
+        if (p.ok) setD((cur) => (cur ? fillFrom(cur, p.found) : cur));
+      }),
     { quiet: true },
   );
 
@@ -403,7 +460,33 @@ export function ClusterEditor({ id }: { id: string | null }) {
     return <EmptyState title="Cluster not found" description="It may have been removed." />;
   }
   if (!d) return null;
-  const set = (patch: Partial<Draft>) => setD({ ...d, ...patch });
+  const set = (patch: Partial<Draft>) => {
+    // A changed address or credential needs a fresh test.
+    if (CONNECTION.some((k) => k in patch && patch[k] !== d[k])) setProbe(null);
+    setD({ ...d, ...patch });
+  };
+  // A new cluster is configured only once the portal has reached it.
+  const connected = !!id || probe?.ok === true;
+  const found = probe?.ok ? probe.found : null;
+  /** A choice from what the cluster has, keeping a value it does not list. */
+  const choose = (key: keyof Draft, names: string[] | undefined, none?: string) => {
+    const value = d[key] as string;
+    if (!names?.length) return text(key);
+    const all = value && !names.includes(value) ? [value, ...names] : names;
+    return (
+      <Pick
+        id={`c-${key}`}
+        value={value || (none ? NONE : "")}
+        onChange={(v) => set({ [key]: v === NONE ? "" : v } as Partial<Draft>)}
+        options={[
+          ...(none ? [{ value: NONE, label: none }] : []),
+          ...all.map((n) => ({ value: n, label: n })),
+        ]}
+      />
+    );
+  };
+  const storageNames = (kind: string) =>
+    found?.storages.filter((s) => s.content.includes(kind)).map((s) => s.storage);
   const text = (key: keyof Draft, props: { placeholder?: string; type?: string; min?: number } = {}) => (
     <Input
       id={`c-${key}`}
@@ -427,15 +510,18 @@ export function ClusterEditor({ id }: { id: string | null }) {
         title={id ? `Edit ${d.name || id}` : "Add cluster"}
         description="Changes apply as soon as you save. Existing VMs are not touched."
         actions={
-          <Button
-            disabled={save.isPending || !d.name.trim() || (!id && !d.id.trim())}
-            onClick={() => save.mutate()}
-          >
-            {save.isPending ? "Saving…" : id ? "Save changes" : "Add cluster"}
-          </Button>
+          connected ? (
+            <Button
+              disabled={save.isPending || !d.name.trim() || (!id && !d.id.trim())}
+              onClick={() => save.mutate()}
+            >
+              {save.isPending ? "Saving…" : id ? "Save changes" : "Add cluster"}
+            </Button>
+          ) : null
         }
       />
       {existing?.problem ? <Note tone="danger">Out of service: {existing.problem}</Note> : null}
+      {proxmox ? <ClusterGuide open={!id} /> : null}
       {save.error ? <Note tone="danger">{save.error.message}</Note> : null}
 
       <SectionCard
@@ -444,15 +530,10 @@ export function ClusterEditor({ id }: { id: string | null }) {
             Connection <HelpTip topic="clusterConnection" label="the connection" />
           </>
         }
-        actions={
-          <Button variant="outline" disabled={test.isPending} onClick={() => test.mutate()}>
-            {test.isPending ? "Testing…" : "Test connection"}
-          </Button>
-        }
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Name" htmlFor="c-name">
-            {text("name", { placeholder: "Research cluster" })}
+            {text("name", { placeholder: "e.g. Research cluster" })}
           </Field>
           <Field
             label="ID"
@@ -463,7 +544,7 @@ export function ClusterEditor({ id }: { id: string | null }) {
               id="c-id"
               value={d.id}
               disabled={!!id}
-              placeholder="research"
+              placeholder="e.g. research"
               onChange={(e) => set({ id: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-") })}
             />
           </Field>
@@ -577,6 +658,20 @@ export function ClusterEditor({ id }: { id: string | null }) {
             </div>
           </div>
         ) : null}
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Button
+            variant={connected ? "outline" : "default"}
+            disabled={test.isPending || (proxmox && !d.endpoint.trim())}
+            onClick={() => test.mutate()}
+          >
+            {test.isPending ? "Testing…" : "Test connection"}
+          </Button>
+          {!connected ? (
+            <span className="text-sm text-muted-foreground">
+              The rest of the form opens once the portal reaches the cluster, filled in from what it finds.
+            </span>
+          ) : null}
+        </div>
         {test.error ? (
           <div className="mt-4">
             <Note tone="danger">{test.error.message}</Note>
@@ -584,11 +679,33 @@ export function ClusterEditor({ id }: { id: string | null }) {
         ) : probe ? (
           <div className="mt-4">
             {probe.ok ? (
-              <Note tone="success">
-                Connected. {probe.nodes.filter((n) => n.status === "online").length} of {probe.nodes.length}{" "}
-                nodes online ({probe.nodes.map((n) => n.node).join(", ")}), {probe.vmCount} VMs,{" "}
-                {probe.templates.length} templates. Datacenter firewall is {probe.firewall ? "on" : "off"}.
-              </Note>
+              <>
+                <Note tone="success">
+                  Connected. {probe.nodes.filter((n) => n.status === "online").length} of {probe.nodes.length}{" "}
+                  nodes online ({probe.nodes.map((n) => n.node).join(", ")}), {probe.vmCount} VMs,{" "}
+                  {probe.templates.length} templates. Datacenter firewall is{" "}
+                  {probe.firewall === null
+                    ? "unknown (the token cannot read it)"
+                    : probe.firewall
+                      ? "on"
+                      : "off"}
+                  .{probe.missing?.length === 0 ? " The token has every privilege the portal needs." : ""}
+                </Note>
+                {probe.missing?.length ? (
+                  <div className="mt-2">
+                    <Note tone="warning">
+                      The token is missing privileges, so some features will fail. Add them to its role (setup
+                      steps 2 and 3): {probe.missing.join(", ")}.
+                    </Note>
+                  </div>
+                ) : probe.missing === null ? (
+                  <div className="mt-2">
+                    <Note tone="warning">
+                      Proxmox would not list the token's privileges, so they were not checked.
+                    </Note>
+                  </div>
+                ) : null}
+              </>
             ) : (
               <Note tone="danger">Could not connect: {probe.error}</Note>
             )}
@@ -596,277 +713,289 @@ export function ClusterEditor({ id }: { id: string | null }) {
         ) : null}
       </SectionCard>
 
-      <SectionCard
-        title={
-          <>
-            Who can use it, and how <HelpTip topic="clusterPolicy" label="access and approval" />
-          </>
-        }
-      >
-        <div className="grid gap-3 sm:grid-cols-2">
-          <ChoiceCard
-            selected={selfService}
-            onClick={() => set({ approval: "none" })}
-            title="Self-service within limits"
-            description="People create VMs straight away, up to the limits below. They can ask for more."
-          />
-          <ChoiceCard
-            selected={!selfService}
-            onClick={() => set({ approval: "required" })}
-            title="Every request is approved"
-            description="A request goes to the infrastructure team, who approve or decline each VM."
-          />
-        </div>
-        <div className="mt-4">
-          <Field
-            label="Groups allowed to use this cluster"
-            htmlFor="c-allowedGroups"
-            hint="Group names from your identity provider, separated by commas. Empty = everyone who can sign in."
+      {connected ? (
+        <>
+          <SectionCard
+            title={
+              <>
+                Who can use it, and how <HelpTip topic="clusterPolicy" label="access and approval" />
+              </>
+            }
           >
-            {text("allowedGroups", { placeholder: "members, students" })}
-          </Field>
-        </div>
-      </SectionCard>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <ChoiceCard
+                selected={selfService}
+                onClick={() => set({ approval: "none" })}
+                title="Self-service within limits"
+                description="People create VMs straight away, up to the limits below. They can ask for more."
+              />
+              <ChoiceCard
+                selected={!selfService}
+                onClick={() => set({ approval: "required" })}
+                title="Every request is approved"
+                description="A request goes to the infrastructure team, who approve or decline each VM."
+              />
+            </div>
+            <div className="mt-4">
+              <Field
+                label="Groups allowed to use this cluster"
+                htmlFor="c-allowedGroups"
+                hint="Group names from your identity provider, separated by commas. Empty = everyone who can sign in."
+              >
+                {text("allowedGroups", { placeholder: "members, students" })}
+              </Field>
+            </div>
+          </SectionCard>
 
-      <SectionCard
-        title={
-          <>
-            Limits <HelpTip topic="clusterLimits" label="limits" />
-          </>
-        }
-      >
-        <p className="text-sm font-semibold">Largest single VM</p>
-        <div className="mt-2 grid max-w-xl grid-cols-3 gap-3">
-          <Field label="vCPUs" htmlFor="c-limCores">
-            {number("limCores", 1)}
-          </Field>
-          <Field label="Memory (GB)" htmlFor="c-limMemGb">
-            {number("limMemGb", 1)}
-          </Field>
-          <Field label="Disk (GB)" htmlFor="c-limDiskGb">
-            {number("limDiskGb", 1)}
-          </Field>
-        </div>
-        <p className="mt-5 text-sm font-semibold">Total per person (0 = no limit)</p>
-        <div className="mt-2 grid max-w-2xl grid-cols-2 gap-3 sm:grid-cols-4">
-          <Field label="VMs" htmlFor="c-quotaVms">
-            {number("quotaVms")}
-          </Field>
-          <Field label="vCPUs" htmlFor="c-quotaCores">
-            {number("quotaCores")}
-          </Field>
-          <Field label="Memory (GB)" htmlFor="c-quotaMemGb">
-            {number("quotaMemGb")}
-          </Field>
-          <Field label="Disk (GB)" htmlFor="c-quotaDiskGb">
-            {number("quotaDiskGb")}
-          </Field>
-        </div>
-      </SectionCard>
-
-      <SectionCard
-        title={
-          <>
-            Where VMs go <HelpTip topic="clusterPlacement" label="placement" />
-          </>
-        }
-      >
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Field label="Storage for VM disks" htmlFor="c-storage">
-            {text("storage", { placeholder: "local-lvm" })}
-          </Field>
-          <Field label="Network bridge" htmlFor="c-bridge" hint="Empty = whatever the template uses.">
-            {text("bridge", { placeholder: "vmbr0" })}
-          </Field>
-          <Field label="VLAN tag" htmlFor="c-vlan" hint="Empty = untagged.">
-            {text("vlan", { type: "number" })}
-          </Field>
-          <Field label="First VM ID" htmlFor="c-vmidFrom">
-            {number("vmidFrom", 100)}
-          </Field>
-          <Field label="Last VM ID" htmlFor="c-vmidTo" hint="A range nothing else allocates from.">
-            {number("vmidTo", 100)}
-          </Field>
-          <Field
-            label="ISO storage"
-            htmlFor="c-isoStorage"
-            hint="Installers here can be added to the library."
+          <SectionCard
+            title={
+              <>
+                Limits <HelpTip topic="clusterLimits" label="limits" />
+              </>
+            }
           >
-            {text("isoStorage")}
-          </Field>
-          <Field label="Backup storage" htmlFor="c-backupStorage" hint="Empty = no backups or archiving.">
-            {text("backupStorage")}
-          </Field>
-          <Field
-            label="DNS domain for VMs"
-            htmlFor="c-connectDomain"
-            hint="If VMs are reachable as name.domain, shown ahead of raw addresses."
+            <p className="text-sm font-semibold">Largest single VM</p>
+            <div className="mt-2 grid max-w-xl grid-cols-3 gap-3">
+              <Field label="vCPUs" htmlFor="c-limCores">
+                {number("limCores", 1)}
+              </Field>
+              <Field label="Memory (GB)" htmlFor="c-limMemGb">
+                {number("limMemGb", 1)}
+              </Field>
+              <Field label="Disk (GB)" htmlFor="c-limDiskGb">
+                {number("limDiskGb", 1)}
+              </Field>
+            </div>
+            <p className="mt-5 text-sm font-semibold">Total per person (0 = no limit)</p>
+            <div className="mt-2 grid max-w-2xl grid-cols-2 gap-3 sm:grid-cols-4">
+              <Field label="VMs" htmlFor="c-quotaVms">
+                {number("quotaVms")}
+              </Field>
+              <Field label="vCPUs" htmlFor="c-quotaCores">
+                {number("quotaCores")}
+              </Field>
+              <Field label="Memory (GB)" htmlFor="c-quotaMemGb">
+                {number("quotaMemGb")}
+              </Field>
+              <Field label="Disk (GB)" htmlFor="c-quotaDiskGb">
+                {number("quotaDiskGb")}
+              </Field>
+            </div>
+          </SectionCard>
+
+          <SectionCard
+            title={
+              <>
+                Where VMs go <HelpTip topic="clusterPlacement" label="placement" />
+              </>
+            }
           >
-            {text("connectDomain")}
-          </Field>
-        </div>
-        <div className="mt-4">
-          <Toggle
-            id="c-sharedStorage"
-            label="VM disks are on shared storage"
-            hint="Lets the portal spread VMs across nodes and move one to a node with a free GPU."
-            checked={d.sharedStorage}
-            onChange={(sharedStorage) => set({ sharedStorage })}
-          />
-        </div>
-      </SectionCard>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <Field label="Storage for VM disks" htmlFor="c-storage">
+                {choose("storage", storageNames("images"))}
+              </Field>
+              <Field label="Network bridge" htmlFor="c-bridge">
+                {choose("bridge", found?.bridges, "Whatever the template uses")}
+              </Field>
+              <Field label="VLAN tag" htmlFor="c-vlan" hint="Empty = untagged.">
+                {text("vlan", { type: "number" })}
+              </Field>
+              <Field label="First VM ID" htmlFor="c-vmidFrom">
+                {number("vmidFrom", 100)}
+              </Field>
+              <Field label="Last VM ID" htmlFor="c-vmidTo" hint="A range nothing else allocates from.">
+                {number("vmidTo", 100)}
+              </Field>
+              <Field
+                label="ISO storage"
+                htmlFor="c-isoStorage"
+                hint="Installers here can be added to the library."
+              >
+                {choose("isoStorage", storageNames("iso"), "None")}
+              </Field>
+              <Field label="Backup storage" htmlFor="c-backupStorage" hint="None = no backups or archiving.">
+                {choose("backupStorage", storageNames("backup"), "None")}
+              </Field>
+              <Field
+                label="DNS domain for VMs"
+                htmlFor="c-connectDomain"
+                hint="If VMs are reachable as name.domain, shown ahead of raw addresses."
+              >
+                {text("connectDomain")}
+              </Field>
+            </div>
+            <div className="mt-4">
+              <Toggle
+                id="c-sharedStorage"
+                label="VM disks are on shared storage"
+                hint="Lets the portal spread VMs across nodes and move one to a node with a free GPU."
+                checked={d.sharedStorage}
+                onChange={(sharedStorage) => set({ sharedStorage })}
+              />
+            </div>
+          </SectionCard>
 
-      <SectionCard
-        title={
-          <>
-            Features and housekeeping <HelpTip topic="clusterLifecycle" label="housekeeping" />
-          </>
-        }
-      >
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Toggle
-            id="c-setups"
-            label="Ready-made setups"
-            hint="Offer the one-click install library here."
-            checked={d.setups}
-            onChange={(setups) => set({ setups })}
-          />
-          <Toggle
-            id="c-labs"
-            label="Labs"
-            hint="Offer multi-VM labs. Self-service clusters only."
-            checked={d.labs}
-            onChange={(labs) => set({ labs })}
-          />
-        </div>
-        <div className="mt-4 grid max-w-3xl grid-cols-2 gap-3 sm:grid-cols-5">
-          <Field label="Snapshots per VM" htmlFor="c-maxSnapshots" hint="0 = off">
-            {number("maxSnapshots")}
-          </Field>
-          <Field label="VM lifetime (days)" htmlFor="c-lifetimeDays" hint="0 = never expires">
-            {number("lifetimeDays")}
-          </Field>
-          <Field label="Warn before (days)" htmlFor="c-warningDays">
-            {number("warningDays", 1)}
-          </Field>
-          <Field label="Idle after (days)" htmlFor="c-idleDays" hint="0 = off, at most 7">
-            {number("idleDays")}
-          </Field>
-          <Field label="Then stop after (days)" htmlFor="c-idleGraceDays">
-            {number("idleGraceDays", 1)}
-          </Field>
-        </div>
-      </SectionCard>
+          <SectionCard
+            title={
+              <>
+                Features and housekeeping <HelpTip topic="clusterLifecycle" label="housekeeping" />
+              </>
+            }
+          >
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Toggle
+                id="c-setups"
+                label="Ready-made setups"
+                hint="Offer the one-click install library here."
+                checked={d.setups}
+                onChange={(setups) => set({ setups })}
+              />
+              <Toggle
+                id="c-labs"
+                label="Labs"
+                hint="Offer multi-VM labs. Self-service clusters only."
+                checked={d.labs}
+                onChange={(labs) => set({ labs })}
+              />
+            </div>
+            <div className="mt-4 grid max-w-3xl grid-cols-2 gap-3 sm:grid-cols-5">
+              <Field label="Snapshots per VM" htmlFor="c-maxSnapshots" hint="0 = off">
+                {number("maxSnapshots")}
+              </Field>
+              <Field label="VM lifetime (days)" htmlFor="c-lifetimeDays" hint="0 = never expires">
+                {number("lifetimeDays")}
+              </Field>
+              <Field label="Warn before (days)" htmlFor="c-warningDays">
+                {number("warningDays", 1)}
+              </Field>
+              <Field label="Idle after (days)" htmlFor="c-idleDays" hint="0 = off, at most 7">
+                {number("idleDays")}
+              </Field>
+              <Field label="Then stop after (days)" htmlFor="c-idleGraceDays">
+                {number("idleGraceDays", 1)}
+              </Field>
+            </div>
+          </SectionCard>
 
-      <SectionCard
-        title={
-          <>
-            Network <HelpTip topic="networkPolicy" label="network policy" />
-          </>
-        }
-      >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Network name (shown to members)" htmlFor="c-netLabel">
-            {text("netLabel", { placeholder: "Lab network" })}
-          </Field>
-          <Field label="What members should know about it" htmlFor="c-netDescription">
-            {text("netDescription")}
-          </Field>
-        </div>
-        <div className="mt-4 space-y-3">
-          <Toggle
-            id="c-isolate"
-            label="Isolate VMs from each other"
-            hint="Each VM's Proxmox firewall drops inbound traffic except what is allowed below. Needs the datacenter firewall on."
-            checked={d.isolate}
-            onChange={(isolate) => set({ isolate })}
-          />
-          <Toggle
-            id="c-services"
-            label="Let owners publish ports"
-            hint="Owners open individual ports on their VMs to the addresses below."
-            checked={d.services}
-            onChange={(services) => set({ services })}
-          />
-        </div>
-        {d.isolate || d.services ? (
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <SectionCard
+            title={
+              <>
+                Network <HelpTip topic="networkPolicy" label="network policy" />
+              </>
+            }
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Network name (shown to members)" htmlFor="c-netLabel">
+                {text("netLabel", { placeholder: "Lab network" })}
+              </Field>
+              <Field label="What members should know about it" htmlFor="c-netDescription">
+                {text("netDescription")}
+              </Field>
+            </div>
+            <div className="mt-4 space-y-3">
+              <Toggle
+                id="c-isolate"
+                label="Isolate VMs from each other"
+                hint="Each VM's Proxmox firewall drops inbound traffic except what is allowed below. Needs the datacenter firewall on."
+                checked={d.isolate}
+                onChange={(isolate) => set({ isolate })}
+              />
+              <Toggle
+                id="c-services"
+                label="Let owners publish ports"
+                hint="Owners open individual ports on their VMs to the addresses below."
+                checked={d.services}
+                onChange={(services) => set({ services })}
+              />
+            </div>
+            {d.isolate || d.services ? (
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <Field
+                  label="Owner access ports"
+                  htmlFor="c-accessPorts"
+                  hint="Always open to the owner, e.g. 22, 3389."
+                >
+                  {text("accessPorts")}
+                </Field>
+                <Field
+                  label="Owners connect from"
+                  htmlFor="c-accessSources"
+                  hint="Addresses or ranges, comma-separated. Empty = anywhere."
+                >
+                  {text("accessSources", { placeholder: "10.0.0.0/8" })}
+                </Field>
+                <Field
+                  label="Published ports are reachable from"
+                  htmlFor="c-publicSources"
+                  hint="Addresses or ranges. Empty = anywhere."
+                >
+                  {text("publicSources")}
+                </Field>
+                <Field label="Published ports per VM" htmlFor="c-maxServices">
+                  {number("maxServices")}
+                </Field>
+                <Field label="Publishing a port">
+                  <Pick
+                    value={d.serviceApproval}
+                    onChange={(serviceApproval) => set({ serviceApproval })}
+                    options={[
+                      { value: "none", label: "Opens straight away" },
+                      { value: "required", label: "Needs approval" },
+                    ]}
+                  />
+                </Field>
+              </div>
+            ) : null}
+          </SectionCard>
+
+          <SectionCard
+            title={
+              <>
+                GPUs <HelpTip topic="clusterGpus" label="GPU settings" />
+              </>
+            }
+          >
             <Field
-              label="Owner access ports"
-              htmlFor="c-accessPorts"
-              hint="Always open to the owner, e.g. 22, 3389."
+              label="GPUs, one per line: id, node, model"
+              htmlFor="c-gpuDevices"
+              hint="Leave empty if this cluster has none. Add a fourth value, the PCI address, only when not using a resource mapping."
             >
-              {text("accessPorts")}
-            </Field>
-            <Field
-              label="Owners connect from"
-              htmlFor="c-accessSources"
-              hint="Addresses or ranges, comma-separated. Empty = anywhere."
-            >
-              {text("accessSources", { placeholder: "10.0.0.0/8" })}
-            </Field>
-            <Field
-              label="Published ports are reachable from"
-              htmlFor="c-publicSources"
-              hint="Addresses or ranges. Empty = anywhere."
-            >
-              {text("publicSources")}
-            </Field>
-            <Field label="Published ports per VM" htmlFor="c-maxServices">
-              {number("maxServices")}
-            </Field>
-            <Field label="Publishing a port">
-              <Pick
-                value={d.serviceApproval}
-                onChange={(serviceApproval) => set({ serviceApproval })}
-                options={[
-                  { value: "none", label: "Opens straight away" },
-                  { value: "required", label: "Needs approval" },
-                ]}
+              <Textarea
+                id="c-gpuDevices"
+                rows={4}
+                className="font-mono text-xs"
+                value={d.gpuDevices}
+                onChange={(e) => set({ gpuDevices: e.target.value })}
+                placeholder={"gpu-1, node1, RTX 4090\ngpu-2, node2, RTX 4090"}
               />
             </Field>
-          </div>
-        ) : null}
-      </SectionCard>
-
-      <SectionCard
-        title={
-          <>
-            GPUs <HelpTip topic="clusterGpus" label="GPU settings" />
-          </>
-        }
-      >
-        <Field
-          label="GPUs, one per line: id, node, model"
-          htmlFor="c-gpuDevices"
-          hint="Leave empty if this cluster has none. Add a fourth value, the PCI address, only when not using a resource mapping."
-        >
-          <Textarea
-            id="c-gpuDevices"
-            rows={4}
-            className="font-mono text-xs"
-            value={d.gpuDevices}
-            onChange={(e) => set({ gpuDevices: e.target.value })}
-            placeholder={"gpu-1, node1, RTX 4090\ngpu-2, node2, RTX 4090"}
-          />
-        </Field>
-        {d.gpuDevices.trim() ? (
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Field label="PCI resource mapping" htmlFor="c-gpuMapping" hint="One mapping holding every GPU.">
-              {text("gpuMapping")}
-            </Field>
-            <Field label="Passthrough options" htmlFor="c-gpuOpts">
-              {text("gpuOpts")}
-            </Field>
-            <Field label="Longest booking (hours)" htmlFor="c-gpuMaxHours">
-              {number("gpuMaxHours", 1)}
-            </Field>
-            <Field label="Book ahead (days)" htmlFor="c-gpuMaxDays">
-              {number("gpuMaxDays", 1)}
-            </Field>
-          </div>
-        ) : null}
-      </SectionCard>
+            {d.gpuDevices.trim() ? (
+              <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <Field
+                  label="PCI resource mapping"
+                  htmlFor="c-gpuMapping"
+                  hint="One mapping holding every GPU."
+                >
+                  {choose(
+                    "gpuMapping",
+                    found?.mappings.map((m) => m.id),
+                    "None (raw PCI address)",
+                  )}
+                </Field>
+                <Field label="Passthrough options" htmlFor="c-gpuOpts">
+                  {text("gpuOpts")}
+                </Field>
+                <Field label="Longest booking (hours)" htmlFor="c-gpuMaxHours">
+                  {number("gpuMaxHours", 1)}
+                </Field>
+                <Field label="Book ahead (days)" htmlFor="c-gpuMaxDays">
+                  {number("gpuMaxDays", 1)}
+                </Field>
+              </div>
+            ) : null}
+          </SectionCard>
+        </>
+      ) : null}
     </div>
   );
 }

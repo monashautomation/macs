@@ -112,6 +112,19 @@ export function bufferedStream(password: string, send: (data: Buffer) => void, c
 }
 
 /** All mutating calls resolve once the Proxmox task has finished and reject with ProxmoxError if it failed. */
+export interface PveStorage {
+  storage: string;
+  type: string;
+  content: string[];
+  shared: boolean;
+}
+
+export interface PciMapping {
+  id: string;
+  description: string;
+  devices: { node: string; path: string }[];
+}
+
 export interface ProxmoxDriver {
   nodes(): Promise<PveNode[]>;
   /** Every QEMU guest in the cluster, templates included. */
@@ -156,6 +169,14 @@ export interface ProxmoxDriver {
   firewallDeleteRule(node: string, vmid: number, pos: number): Promise<void>;
   /** VM firewalls only take effect when the datacenter firewall is on. */
   clusterFirewallEnabled(): Promise<boolean>;
+  /** Storages defined on the cluster, with what each may hold ("images", "iso", "backup", ...). */
+  storages(): Promise<PveStorage[]>;
+  /** Linux and OVS bridges on one node. */
+  bridges(node: string): Promise<string[]>;
+  /** PCI resource mappings, with the node of each device in them. */
+  pciMappings(): Promise<PciMapping[]>;
+  /** Privileges this connection holds, by ACL path (GET /access/permissions). */
+  permissions(): Promise<Record<string, Record<string, number>>>;
   /** Usage history (Proxmox RRD), oldest first. Samples with no data are dropped. */
   vmMetrics(node: string, vmid: number, timeframe: Timeframe): Promise<VmMetric[]>;
   nodeMetrics(node: string, timeframe: Timeframe): Promise<NodeMetric[]>;
