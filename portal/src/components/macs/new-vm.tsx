@@ -93,8 +93,9 @@ export function NewVm() {
       }).then((vm) => {
         rememberLogin(vm);
         router.push(`/vms/${vm.id}`);
+        return vm;
       }),
-    { quiet: true },
+    { quiet: true, success: (_a, vm) => (vm.status === "pending" ? "VM requested" : "VM created") },
   );
 
   // Three starting points that fit this cluster's per-VM limits.

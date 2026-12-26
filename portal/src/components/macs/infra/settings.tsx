@@ -55,7 +55,7 @@ export function InfraSettings() {
           ...extra,
         },
       }).then(() => setD((cur) => (cur ? { ...cur, notifyToken: "" } : cur))),
-    { quiet: true, success: "Settings saved" },
+    { quiet: true, success: (extra) => (extra?.notifyToken === "" ? "Token removed" : "Settings saved") },
   );
   const test = useAct(
     () =>

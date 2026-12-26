@@ -64,7 +64,10 @@ function DeviceCard({
   const confirm = useConfirm();
   const [assigning, setAssigning] = useState(false);
   const [vmId, setVmId] = useState("");
-  const act = useAct((a: { path: string; body: unknown }) => api(a.path, { method: "POST", body: a.body }));
+  const act = useAct(
+    (a: { path: string; body: unknown; saved: string }) => api(a.path, { method: "POST", body: a.body }),
+    { success: (a) => a.saved },
+  );
   const h = gpu.holder;
   const candidates = vms.filter(
     (v) => v.clusterId === cluster.clusterId && v.status === "active" && v.vmid !== h?.vmid,
@@ -132,6 +135,7 @@ function DeviceCard({
                   act.mutate({
                     path: "/admin/gpus/release",
                     body: { clusterId: cluster.clusterId, vmid: h.vmid },
+                    saved: `Releasing ${gpu.id}`,
                   });
                 }
               }}
@@ -170,7 +174,11 @@ function DeviceCard({
             <Button
               disabled={!vmId}
               onClick={() => {
-                act.mutate({ path: "/admin/gpus/assign", body: { vmId, gpuId: gpu.id } });
+                act.mutate({
+                  path: "/admin/gpus/assign",
+                  body: { vmId, gpuId: gpu.id },
+                  saved: `Assigning ${gpu.id}`,
+                });
                 setAssigning(false);
               }}
             >
@@ -213,7 +221,9 @@ function Timeline({
   const confirm = useConfirm();
   const to = new Date(from.getTime() + DAYS * DAY);
   const q = useReservations(clusterId, from, to);
-  const cancel = useAct((id: string) => api(`/reservations/${id}`, { method: "DELETE" }));
+  const cancel = useAct((r: Reservation) => api(`/reservations/${r.id}`, { method: "DELETE" }), {
+    success: (r) => (r.status === "active" ? "Booking ended" : "Booking cancelled"),
+  });
   const rows = useMemo(
     () =>
       pack(
@@ -264,7 +274,7 @@ function Timeline({
                           confirm: live ? "End now" : "Cancel booking",
                         })
                       ) {
-                        cancel.mutate(r.id);
+                        cancel.mutate(r);
                       }
                     }}
                     style={{ left: `${left}%`, width: `${width}%` }}
@@ -334,7 +344,6 @@ function BookingForm({
   const [start, setStart] = useState(toInput(nextHour()));
   const [hours, setHours] = useState(4);
   const [note, setNote] = useState("");
-  const [done, setDone] = useState("");
   const chosen = vmId || (eligible.length === 1 ? (eligible[0]?.id ?? "") : "");
   const book = useAct(
     () => {
@@ -347,9 +356,9 @@ function BookingForm({
           endAt: new Date(s.getTime() + hours * 3_600_000).toISOString(),
           note,
         },
-      }).then((r) => setDone(`Booked ${r.vmName}: ${fmtDateTime(r.startAt)} → ${fmtDateTime(r.endAt)}`));
+      });
     },
-    { quiet: true },
+    { quiet: true, success: (_a, r) => `GPU booked for ${r.vmName}` },
   );
   const startDate = new Date(start);
   const ends =
@@ -366,7 +375,6 @@ function BookingForm({
       className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-[1.2fr_1.2fr_0.6fr_1.4fr_auto]"
       onSubmit={(e) => {
         e.preventDefault();
-        setDone("");
         book.mutate();
       }}
     >
@@ -416,7 +424,6 @@ function BookingForm({
       </Button>
       <div className="space-y-2 sm:col-span-2 lg:col-span-5">
         {book.error ? <Note tone="danger">{book.error.message}</Note> : null}
-        {done && !book.error ? <Note tone="success">{done}</Note> : null}
         <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
           <span className="mr-1">Quick lengths:</span>
           {[2, 4, 8, 12, 24, 48]

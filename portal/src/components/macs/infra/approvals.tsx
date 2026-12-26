@@ -19,19 +19,25 @@ export function InfraApprovals() {
   const q = useApprovals();
   const clusters = useClusters();
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const review = useAct((a: { kind: "vms" | "services"; id: string; approve: boolean; grantGpu?: boolean }) =>
-    api(`/admin/${a.kind}/${a.id}/review`, {
-      method: "POST",
-      body: { approve: a.approve, grantGpu: !!a.grantGpu, note: notes[a.id] ?? "" },
-    }),
+  const review = useAct(
+    (a: { kind: "vms" | "services"; id: string; approve: boolean; grantGpu?: boolean }) =>
+      api(`/admin/${a.kind}/${a.id}/review`, {
+        method: "POST",
+        body: { approve: a.approve, grantGpu: !!a.grantGpu, note: notes[a.id] ?? "" },
+      }),
+    { success: (a) => `${a.kind === "vms" ? "VM" : "Service"} ${a.approve ? "approved" : "rejected"}` },
   );
-  const decide = useAct((a: { id: string; approve: boolean }) =>
-    api(`/admin/increases/${a.id}`, {
-      method: "POST",
-      body: { approve: a.approve, note: notes[a.id] ?? "" },
-    }),
+  const decide = useAct(
+    (a: { id: string; approve: boolean }) =>
+      api(`/admin/increases/${a.id}`, {
+        method: "POST",
+        body: { approve: a.approve, note: notes[a.id] ?? "" },
+      }),
+    { success: (a) => (a.approve ? "Increase approved" : "Increase rejected") },
   );
-  const revoke = useAct((id: string) => api(`/admin/increases/${id}`, { method: "DELETE" }));
+  const revoke = useAct((id: string) => api(`/admin/increases/${id}`, { method: "DELETE" }), {
+    success: "Increase revoked",
+  });
   const active = useActiveIncreases();
   const confirm = useConfirm();
   const cname = (id: string) => clusters.data?.find((c) => c.id === id)?.name ?? id;

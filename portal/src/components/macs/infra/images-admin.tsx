@@ -99,7 +99,7 @@ function Editor({
             })
       ).then(onClose);
     },
-    { quiet: true },
+    { quiet: true, success: draft.dbId ? "Image saved" : "Image added" },
   );
   const prepared = d.kind === "template";
   return (
@@ -226,7 +226,9 @@ export function InfraImages() {
     refetchInterval: 30_000,
   });
   const [draft, setDraft] = useState<Draft | null>(null);
-  const remove = useAct((id: string) => api(`/admin/images/${id}`, { method: "DELETE" }));
+  const remove = useAct((id: string) => api(`/admin/images/${id}`, { method: "DELETE" }), {
+    success: "Image removed",
+  });
   const edit = (i: AdminImage) =>
     setDraft({
       ...i,

@@ -86,8 +86,9 @@ function LabDialog({
       }).then((lab) => {
         for (const vm of lab.vms) rememberLogin({ id: vm.id, login: lab.login });
         setMade(lab);
+        return lab;
       }),
-    { quiet: true },
+    { quiet: true, success: (_a, lab) => `Lab ${lab.name} created` },
   );
   const close = () => {
     setName("");
@@ -175,8 +176,9 @@ export function Images() {
       }).then((vm) => {
         rememberLogin(vm);
         router.push(`/vms/${vm.id}`);
+        return vm;
       }),
-    { quiet: true },
+    { quiet: true, success: "VM created" },
   );
   if (!clusters.data) return null;
   const shown = clusters.data.filter((c) => clusterId === "all" || c.id === clusterId);

@@ -40,6 +40,7 @@ import {
   type VmDetail as Detail,
   forgetLogin,
   recallLogin,
+  type Service,
   useAct,
   useClusters,
   useVm,
@@ -62,7 +63,7 @@ import {
 } from "./common";
 import { HelpTip, type HelpTopic } from "./help";
 import { OsIcon } from "./os-icon";
-import { Expiry, FirstSteps, IdleNotice, SnapshotsPanel, VmSettings } from "./vm-manage";
+import { Expiry, FirstSteps, IdleNotice, type Run, SnapshotsPanel, VmSettings } from "./vm-manage";
 
 function Fact({ label, help, children }: { label: string; help?: HelpTopic; children: ReactNode }) {
   return (
@@ -273,7 +274,7 @@ function ServicesPanel({ vm, approval, max }: { vm: Detail; approval: boolean; m
   const [form, setForm] = useState(blank);
   const add = useAct(
     () =>
-      api(`/vms/${vm.id}/services`, {
+      api<Service>(`/vms/${vm.id}/services`, {
         method: "POST",
         body: {
           name: form.name,
@@ -282,13 +283,16 @@ function ServicesPanel({ vm, approval, max }: { vm: Detail; approval: boolean; m
           protocol: form.kind === "udp" ? "udp" : "tcp",
           scheme: form.kind === "http" || form.kind === "https" ? form.kind : "",
         },
-      }).then(() => {
+      }).then((svc) => {
         setOpen(false);
         setForm(blank);
+        return svc;
       }),
-    { quiet: true },
+    { quiet: true, success: (_a, s) => (s.status === "pending" ? "Service requested" : "Service published") },
   );
-  const remove = useAct((id: string) => api(`/services/${id}`, { method: "DELETE" }));
+  const remove = useAct((id: string) => api(`/services/${id}`, { method: "DELETE" }), {
+    success: "Service removed",
+  });
   return (
     <SectionCard
       title={
@@ -433,11 +437,13 @@ export function VmDetail({ id }: { id: string }) {
   const [tab, setTab] = useState("overview");
   const [loginShown, setLoginShown] = useState(0);
   const [text, setText] = useState("");
-  const act = useAct((a: { path: string; method?: string; body?: unknown }) =>
-    api(a.path, { method: a.method ?? "POST", body: a.body ?? {} }),
+  const act = useAct(
+    (a: { path: string; saved: string | null; method?: string; body?: unknown }) =>
+      api(a.path, { method: a.method ?? "POST", body: a.body ?? {} }),
+    { success: (a) => a.saved },
   );
-  const run = (path: string, body?: unknown, method?: string) =>
-    act.mutateAsync({ path, body, method }).catch(() => undefined);
+  const run: Run = (path, saved, body, method) =>
+    act.mutateAsync({ path, saved, body, method }).catch(() => undefined);
 
   if (vmq.isError) {
     return (
@@ -465,7 +471,8 @@ export function VmDetail({ id }: { id: string }) {
     setLoginShown((n) => n + 1);
     setTab("overview");
   };
-  const power = (action: string) => run(`/vms/${id}/power`, { action });
+  // No toast: the status next to the name follows it.
+  const power = (action: string) => run(`/vms/${id}/power`, null, { action });
 
   return (
     <div className="space-y-4">
@@ -527,7 +534,7 @@ export function VmDetail({ id }: { id: string }) {
       <Expiry vm={vm} run={run} />
       <IdleNotice vm={vm} run={run} />
       <FirstLogin key={loginShown} vmId={vm.id} />
-      {vm.setup ? <SetupStatus vm={vm} onRetry={() => run(`/vms/${id}/setup`)} /> : null}
+      {vm.setup ? <SetupStatus vm={vm} onRetry={() => run(`/vms/${id}/setup`, "Setup started")} /> : null}
       {vm.status === "archived" ? (
         <Note>
           This VM is archived to the backup server and uses no cluster resources. Restore a backup below to
@@ -581,7 +588,7 @@ export function VmDetail({ id }: { id: string }) {
                   <button
                     type="button"
                     className="text-primary underline"
-                    onClick={() => run(`/vms/${id}/extend`)}
+                    onClick={() => run(`/vms/${id}/extend`, "VM extended")}
                   >
                     extend
                   </button>
@@ -753,7 +760,12 @@ export function VmDetail({ id }: { id: string }) {
                                   confirm: now ? "End now" : "Cancel booking",
                                 })
                               ) {
-                                run(`/reservations/${r.id}`, undefined, "DELETE");
+                                run(
+                                  `/reservations/${r.id}`,
+                                  now ? "Booking ended" : "Booking cancelled",
+                                  undefined,
+                                  "DELETE",
+                                );
                               }
                             }}
                           >
@@ -811,7 +823,7 @@ export function VmDetail({ id }: { id: string }) {
                             confirm: "Archive",
                           })
                         )
-                          run(`/vms/${id}/archive`);
+                          run(`/vms/${id}/archive`, "Archive started");
                       }}
                     >
                       Archive
@@ -848,7 +860,10 @@ export function VmDetail({ id }: { id: string }) {
                                 }
                               : { title: `Restore ${vm.name} from this backup?`, confirm: "Restore" },
                           );
-                          if (ok) run(`/vms/${id}/restore`, { backupId: b.id });
+                          if (ok)
+                            run(`/vms/${id}/restore`, active ? "Roll back started" : "Restore started", {
+                              backupId: b.id,
+                            });
                         }}
                       >
                         {active ? "Roll back" : "Restore"}
@@ -919,8 +934,8 @@ export function VmDetail({ id }: { id: string }) {
             <Button
               disabled={dialog === "gpu" && !text.trim()}
               onClick={() => {
-                if (dialog === "gpu") run(`/vms/${id}/gpu-access`, { justification: text });
-                else run(`/vms/${id}/backups`, { notes: text });
+                if (dialog === "gpu") run(`/vms/${id}/gpu-access`, "Request sent", { justification: text });
+                else run(`/vms/${id}/backups`, "Backup started", { notes: text });
                 setDialog(null);
               }}
             >
