@@ -41,7 +41,7 @@ function Adopt() {
         method: "POST",
         body: { clusterId: cid, vmid: target?.vmid, ownerId, gpuAccess: gpu },
       }).then(() => setTarget(null)),
-    { quiet: true },
+    { quiet: true, success: "VM adopted" },
   );
   return (
     <SectionCard

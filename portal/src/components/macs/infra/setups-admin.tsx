@@ -93,7 +93,7 @@ function Editor({ draft, onClose }: { draft: Draft; onClose: () => void }) {
           : api("/admin/setups", { method: "POST", body })
       ).then(onClose);
     },
-    { quiet: true },
+    { quiet: true, success: draft.dbId ? "Setup saved" : "Setup added" },
   );
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -246,7 +246,9 @@ export function SetupsAdmin() {
     refetchInterval: 30_000,
   });
   const [draft, setDraft] = useState<Draft | null>(null);
-  const remove = useAct((id: string) => api(`/admin/setups/${id}`, { method: "DELETE" }));
+  const remove = useAct((id: string) => api(`/admin/setups/${id}`, { method: "DELETE" }), {
+    success: "Setup removed",
+  });
   const edit = (s: AdminSetup) =>
     setDraft({
       dbId: s.dbId,

@@ -7,7 +7,6 @@ import { StatusBadge } from "@monashautomation/ui/status-badge";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { toast } from "sonner";
 import { useConfirm } from "@/components/providers";
 import { api, type Overview, type Service, useAct } from "@/lib/client";
 import { Muted, Note, ServiceAddress } from "../common";
@@ -28,11 +27,9 @@ const list = (items: (string | number)[], none: string) => (items.length ? items
 export function ClusterNetwork({ c }: { c: Overview }) {
   const n = c.network;
   const confirm = useConfirm();
-  const sync = useAct(() =>
-    api(`/admin/clusters/${c.id}/network-sync`, { method: "POST", body: {} }).then(() =>
-      toast.success("Started. Follow it under Overview, Activity."),
-    ),
-  );
+  const sync = useAct(() => api(`/admin/clusters/${c.id}/network-sync`, { method: "POST", body: {} }), {
+    success: "Firewall update started, see Overview, Activity",
+  });
   return (
     <div className="mt-4 border-t border-border pt-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -107,7 +104,9 @@ export function InfraServices() {
     queryFn: () => api<Service[]>("/admin/services"),
     refetchInterval: 15_000,
   });
-  const remove = useAct((id: string) => api(`/services/${id}`, { method: "DELETE" }));
+  const remove = useAct((id: string) => api(`/services/${id}`, { method: "DELETE" }), {
+    success: "Service removed",
+  });
   return (
     <>
       <PageHeader

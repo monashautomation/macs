@@ -62,6 +62,8 @@ export async function api<T = unknown>(
     credentials: "same-origin",
     headers: init.body !== undefined ? { "Content-Type": "application/json" } : undefined,
     body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+  }).catch(() => {
+    throw new ApiError(0, "Couldn't reach the server. Check your connection and try again.");
   });
   if (res.status === 401) {
     window.location.assign("/"); // session expired: back to sign-in
@@ -120,17 +122,22 @@ export const useAdminSettings = () => get<AdminSettings>(["admin-settings"], "/a
 export const useAdminClusters = () => get<AdminCluster[]>(["admin-clusters"], "/admin/clusters", 15_000);
 export const useActiveIncreases = () => get<Increase[]>(["increases"], "/admin/increases", 30_000);
 
-/** A mutation that refreshes every live query when it settles and toasts failures. */
+/**
+ * A mutation that refreshes every live query when it settles and toasts failures.
+ * Anything that saves passes `success`: the confirmation shown once the server has answered.
+ * `quiet` is for screens that show the error next to the button themselves.
+ */
 export function useAct<TArgs = void, TOut = unknown>(
   fn: (args: TArgs) => Promise<TOut>,
-  opts: { quiet?: boolean; success?: string | ((args: TArgs) => string) } = {},
+  opts: { quiet?: boolean; success?: string | ((args: TArgs, out: TOut) => string | null) } = {},
 ) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
     onSettled: () => qc.invalidateQueries(),
-    onSuccess: (_out, args) => {
-      if (opts.success) toast.success(typeof opts.success === "string" ? opts.success : opts.success(args));
+    onSuccess: (out, args) => {
+      const message = typeof opts.success === "function" ? opts.success(args, out) : opts.success;
+      if (message) toast.success(message);
     },
     onError: (e) => {
       if (!opts.quiet) toast.error(e.message);

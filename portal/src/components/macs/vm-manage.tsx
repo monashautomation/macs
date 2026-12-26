@@ -30,7 +30,8 @@ import {
 import { Field, fmtDateTime, Muted, Note, Pick } from "./common";
 import { HelpTip } from "./help";
 
-type Run = (path: string, body?: unknown, method?: string) => Promise<unknown>;
+/** Calls the API. `saved` is the confirmation once the server has accepted it; null = the page shows it. */
+export type Run = (path: string, saved: string | null, body?: unknown, method?: string) => Promise<unknown>;
 const DAY = 86_400_000;
 
 /** When the VM will be shut down, and the button that puts that off. */
@@ -49,7 +50,7 @@ export function Expiry({ vm, run }: { vm: Detail; run: Run }) {
           ? "This VM expired and was shut down. Nothing was deleted: extend it to start it again."
           : `This VM will be shut down ${days <= 1 ? "within a day" : `in ${days} days`} unless it is extended. Nothing is deleted when that happens.`}
       </span>
-      <Button variant="outline" size="sm" onClick={() => run(`/vms/${vm.id}/extend`)}>
+      <Button variant="outline" size="sm" onClick={() => run(`/vms/${vm.id}/extend`, "VM extended")}>
         Extend {vm.lifetimeDays} days
       </Button>
     </div>
@@ -66,7 +67,7 @@ export function IdleNotice({ vm, run }: { vm: Detail; run: Run }) {
         the resources (nothing is deleted, and you can start it again). Still need it running?{" "}
         <HelpTip topic="idle" label="idle" />
       </span>
-      <Button variant="outline" size="sm" onClick={() => run(`/vms/${vm.id}/keep`)}>
+      <Button variant="outline" size="sm" onClick={() => run(`/vms/${vm.id}/keep`, "VM kept running")}>
         Keep running
       </Button>
     </div>
@@ -159,7 +160,7 @@ export function SnapshotsPanel({ vm, run, own }: { vm: Detail; run: Run; own: bo
       api(`/vms/${vm.id}/snapshots`, { method: "POST", body: { name, description: note } }).then(() =>
         setOpen(false),
       ),
-    { quiet: true },
+    { quiet: true, success: "Snapshot started" },
   );
   const rows = q.data?.snapshots ?? [];
   const max = q.data?.max ?? vm.maxSnapshots;
@@ -219,7 +220,7 @@ export function SnapshotsPanel({ vm, run, own }: { vm: Detail; run: Run; own: bo
                           destructive: true,
                         })
                       )
-                        run(`/vms/${vm.id}/snapshots/${s.name}`);
+                        run(`/vms/${vm.id}/snapshots/${s.name}`, "Roll back started");
                     }}
                   >
                     Roll back
@@ -230,7 +231,7 @@ export function SnapshotsPanel({ vm, run, own }: { vm: Detail; run: Run; own: bo
                     disabled={vm.busy}
                     onClick={async () => {
                       if (await confirm({ title: `Delete snapshot “${s.name}”?`, confirm: "Delete" }))
-                        run(`/vms/${vm.id}/snapshots/${s.name}`, undefined, "DELETE");
+                        run(`/vms/${vm.id}/snapshots/${s.name}`, "Deleting snapshot", undefined, "DELETE");
                     }}
                   >
                     Delete
@@ -343,7 +344,7 @@ function SizePanel({ vm, run }: { vm: Detail; run: Run }) {
                     confirm: "Resize",
                   })
                 )
-                  run(`/vms/${vm.id}/resize`, want);
+                  run(`/vms/${vm.id}/resize`, "Resize started", want);
               }}
             >
               Apply
@@ -410,7 +411,7 @@ function SchedulePanel({ vm, run }: { vm: Detail; run: Run }) {
         <Button
           variant="outline"
           disabled={!changed || (!start && !stop)}
-          onClick={() => run(`/vms/${vm.id}/schedule`, body(start, stop), "PUT")}
+          onClick={() => run(`/vms/${vm.id}/schedule`, "Schedule saved", body(start, stop), "PUT")}
         >
           Save schedule
         </Button>
@@ -420,7 +421,7 @@ function SchedulePanel({ vm, run }: { vm: Detail; run: Run }) {
             onClick={() => {
               setStart("");
               setStop("");
-              run(`/vms/${vm.id}/schedule`, body("", ""), "PUT");
+              run(`/vms/${vm.id}/schedule`, "Schedule turned off", body("", ""), "PUT");
             }}
           >
             Turn off
@@ -440,11 +441,13 @@ function LoginPanel({ vm, run, own, onLogin }: { vm: Detail; run: Run; own: bool
   const session = useSession();
   const [keys, setKeys] = useState<string | null>(null);
   const value = keys ?? session.data?.sshPublicKey ?? "";
-  const reset = useAct(() =>
-    api<{ login: Login }>(`/vms/${vm.id}/password`, { method: "POST", body: {} }).then((out) => {
-      rememberLogin({ id: vm.id, login: out.login });
-      onLogin();
-    }),
+  const reset = useAct(
+    () =>
+      api<{ login: Login }>(`/vms/${vm.id}/password`, { method: "POST", body: {} }).then((out) => {
+        rememberLogin({ id: vm.id, login: out.login });
+        onLogin();
+      }),
+    { success: "Password reset" },
   );
   const linux = vm.image?.kind === "template" && vm.image.os === "linux";
   const running = vm.power === "running";
@@ -483,7 +486,7 @@ function LoginPanel({ vm, run, own, onLogin }: { vm: Detail; run: Run; own: bool
               variant="outline"
               className="mt-2"
               disabled={!value.trim() || !running || vm.busy}
-              onClick={() => run(`/vms/${vm.id}/keys`, { sshPublicKey: value })}
+              onClick={() => run(`/vms/${vm.id}/keys`, "Adding SSH keys", { sshPublicKey: value })}
             >
               Add to this VM
             </Button>
@@ -550,7 +553,9 @@ function SharingPanel({ vm, run }: { vm: Detail; run: Run }) {
                 variant="ghost"
                 size="sm"
                 className="ml-auto"
-                onClick={() => run(`/vms/${vm.id}/shares/${u.id}`, undefined, "DELETE")}
+                onClick={() =>
+                  run(`/vms/${vm.id}/shares/${u.id}`, `No longer shared with ${u.name}`, undefined, "DELETE")
+                }
               >
                 Remove
               </Button>
@@ -578,7 +583,11 @@ function SharingPanel({ vm, run }: { vm: Detail; run: Run }) {
                     variant="outline"
                     size="sm"
                     className="ml-auto"
-                    onClick={() => run(`/vms/${vm.id}/shares`, { userId: u.id }).then(() => setQ(""))}
+                    onClick={() =>
+                      run(`/vms/${vm.id}/shares`, `Shared with ${u.name}`, { userId: u.id }).then(() =>
+                        setQ(""),
+                      )
+                    }
                   >
                     Share
                   </Button>
@@ -600,11 +609,13 @@ function DangerPanel({ vm, run, onLogin }: { vm: Detail; run: Run; onLogin: () =
   const confirm = useConfirm();
   const router = useRouter();
   const exists = vm.status === "active" || vm.status === "error";
-  const rebuild = useAct(() =>
-    api<{ login: Login | null }>(`/vms/${vm.id}/rebuild`, { method: "POST", body: {} }).then((out) => {
-      rememberLogin({ id: vm.id, login: out.login });
-      onLogin();
-    }),
+  const rebuild = useAct(
+    () =>
+      api<{ login: Login | null }>(`/vms/${vm.id}/rebuild`, { method: "POST", body: {} }).then((out) => {
+        rememberLogin({ id: vm.id, login: out.login });
+        onLogin();
+      }),
+    { success: "Rebuild started" },
   );
   return (
     <SectionCard
@@ -665,7 +676,7 @@ function DangerPanel({ vm, run, onLogin }: { vm: Detail; run: Run; onLogin: () =
                   : { title: `Remove ${vm.name} from your list?`, confirm: "Remove" },
               );
               if (!ok) return;
-              await run(`/vms/${vm.id}`, undefined, "DELETE");
+              await run(`/vms/${vm.id}`, exists ? `Deleting ${vm.name}` : "VM removed", undefined, "DELETE");
               if (!exists) router.push("/");
             }}
           >
@@ -706,7 +717,12 @@ export function VmSettings({ vm, run, onLogin }: { vm: Detail; run: Run; onLogin
               variant="outline"
               onClick={async () => {
                 if (!session.data) return;
-                await run(`/vms/${vm.id}/shares/${session.data.id}`, undefined, "DELETE");
+                await run(
+                  `/vms/${vm.id}/shares/${session.data.id}`,
+                  "VM removed from your list",
+                  undefined,
+                  "DELETE",
+                );
                 router.push("/");
               }}
             >
